@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useSalaryBudget, useIncoming, useTransactions, useActualByCategory, formatCurrency } from '@/hooks/useBudgetData';
+import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory, formatCurrency } from '@/hooks/useBudgetData';
 import { Card, CardContent } from '@/components/ui/card';
 import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt } from 'lucide-react';
-import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import MonthYearSelector from '@/components/MonthYearSelector';
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
@@ -12,13 +12,14 @@ const Dashboard = () => {
   const [year, setYear] = useState(new Date().getFullYear());
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
+  const outgoing = useOutgoing(month, year);
   const transactions = useTransactions(month, year);
   const actualMap = useActualByCategory(transactions.data);
 
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
   const totalIncoming = incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const totalOutgoing = transactions.data?.reduce((s, t) => s + Number(t.amount), 0) || 0;
+  const totalOutgoing = outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
   const remaining = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
 
@@ -32,26 +33,13 @@ const Dashboard = () => {
   })) || [];
 
   const stats = [
-    { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-success' },
+    { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500' },
     { label: 'Total Outgoing', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive' },
-    { label: 'Remaining Balance', value: remaining, icon: Wallet, color: remaining >= 0 ? 'text-success' : 'text-destructive' },
+    { label: 'Remaining Balance', value: remaining, icon: Wallet, color: remaining >= 0 ? 'text-emerald-500' : 'text-destructive' },
     { label: 'Total Planned', value: totalPlanned, icon: PiggyBank, color: 'text-primary' },
-    { label: 'Total Spend', value: totalActual, icon: Receipt, color: 'text-accent' },
-    { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-success' : 'text-destructive' },
+    { label: 'Total Spend', value: totalActual, icon: Receipt, color: 'text-amber-500' },
+    { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive' },
   ];
-
-  const renderCustomLabel = ({ name, percent, x, y, midAngle }: any) => {
-    const RADIAN = Math.PI / 180;
-    const radius = 95;
-    const cx2 = x + radius * Math.cos(-midAngle * RADIAN) * 0.1;
-    const cy2 = y + radius * Math.sin(-midAngle * RADIAN) * 0.1;
-    if (percent < 0.05) return null;
-    return (
-      <text x={cx2} y={cy2} fill="currentColor" textAnchor="middle" dominantBaseline="central" fontSize={11}>
-        {name} ({(percent * 100).toFixed(0)}%)
-      </text>
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -61,8 +49,8 @@ const Dashboard = () => {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {stats.map(({ label, value, icon: Icon, color }) => (
-          <Card key={label} className="border-0 shadow-sm">
+        {stats.map(({ label, value, icon: Icon, color }, i) => (
+          <Card key={label} className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/30">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={`w-4 h-4 ${color}`} />
@@ -92,16 +80,15 @@ const Dashboard = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {categoryData.length > 0 && (
-          <Card className="border-0 shadow-sm">
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20">
             <CardContent className="p-4">
               <p className="text-sm font-semibold mb-3 text-foreground">Expense by Category</p>
               <ResponsiveContainer width="100%" height={250}>
                 <PieChart>
-                  <Pie data={categoryData} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={renderCustomLabel} labelLine={false}>
+                  <Pie data={categoryData} cx="50%" cy="50%" outerRadius={80} dataKey="value" labelLine={false}>
                     {categoryData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
@@ -110,7 +97,7 @@ const Dashboard = () => {
       </div>
 
       {barData.length > 0 && (
-        <Card className="border-0 shadow-sm">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20">
           <CardContent className="p-4">
             <p className="text-sm font-semibold mb-3 text-foreground">Planned vs Actual</p>
             <ResponsiveContainer width="100%" height={250}>
@@ -118,7 +105,6 @@ const Dashboard = () => {
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                <Legend />
                 <Bar dataKey="Planned" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Actual" fill="hsl(152, 60%, 52%)" radius={[4, 4, 0, 0]} />
               </BarChart>
