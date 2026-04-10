@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
 import { useAuth } from '@/contexts/AuthContext';
 
 export interface SalaryBudget {
@@ -8,6 +7,8 @@ export interface SalaryBudget {
   source: string;
   planned: number;
   sort_order: number;
+  month: number;
+  year: number;
 }
 
 export interface IncomingRow {
@@ -15,6 +16,8 @@ export interface IncomingRow {
   source: string;
   amount: number;
   sort_order: number;
+  month: number;
+  year: number;
 }
 
 export interface OutgoingRow {
@@ -22,6 +25,8 @@ export interface OutgoingRow {
   category: string;
   amount: number;
   sort_order: number;
+  month: number;
+  year: number;
 }
 
 export interface Transaction {
@@ -37,21 +42,25 @@ export interface Transaction {
 const DEFAULT_BUDGET_ROWS = ['PF', 'SIP', 'Rent', 'Light Bill'];
 const DEFAULT_INCOMING_ROWS = ['Account Balance', 'Account Balance', 'Account Balance', 'From Parents'];
 
-export function useSalaryBudget() {
+export function useSalaryBudget(month?: number, year?: number) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const m = month ?? new Date().getMonth() + 1;
+  const y = year ?? new Date().getFullYear();
 
   const query = useQuery({
-    queryKey: ['salary_budget', user?.id],
+    queryKey: ['salary_budget', user?.id, m, y],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('salary_budget')
         .select('*')
+        .eq('month', m)
+        .eq('year', y)
         .order('sort_order');
       if (error) throw error;
       if (data.length === 0 && user) {
         const rows = DEFAULT_BUDGET_ROWS.map((source, i) => ({
-          user_id: user.id, source, planned: 0, sort_order: i,
+          user_id: user.id, source, planned: 0, sort_order: i, month: m, year: y,
         }));
         const { data: inserted, error: insertError } = await supabase.from('salary_budget').insert(rows).select();
         if (insertError) throw insertError;
@@ -68,7 +77,7 @@ export function useSalaryBudget() {
         const { error } = await supabase.from('salary_budget').update({ source: row.source, planned: row.planned }).eq('id', row.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('salary_budget').insert({ user_id: user!.id, source: row.source || 'New Category', planned: row.planned || 0, sort_order: (query.data?.length || 0) });
+        const { error } = await supabase.from('salary_budget').insert({ user_id: user!.id, source: row.source || 'New Category', planned: row.planned || 0, sort_order: (query.data?.length || 0), month: m, year: y });
         if (error) throw error;
       }
     },
@@ -86,18 +95,20 @@ export function useSalaryBudget() {
   return { ...query, upsert, remove };
 }
 
-export function useIncoming() {
+export function useIncoming(month?: number, year?: number) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const m = month ?? new Date().getMonth() + 1;
+  const y = year ?? new Date().getFullYear();
 
   const query = useQuery({
-    queryKey: ['incoming', user?.id],
+    queryKey: ['incoming', user?.id, m, y],
     queryFn: async () => {
-      const { data, error } = await supabase.from('incoming').select('*').order('sort_order');
+      const { data, error } = await supabase.from('incoming').select('*').eq('month', m).eq('year', y).order('sort_order');
       if (error) throw error;
       if (data.length === 0 && user) {
         const rows = DEFAULT_INCOMING_ROWS.map((source, i) => ({
-          user_id: user.id, source, amount: 0, sort_order: i,
+          user_id: user.id, source, amount: 0, sort_order: i, month: m, year: y,
         }));
         const { data: inserted, error: insertError } = await supabase.from('incoming').insert(rows).select();
         if (insertError) throw insertError;
@@ -114,7 +125,7 @@ export function useIncoming() {
         const { error } = await supabase.from('incoming').update({ source: row.source, amount: row.amount }).eq('id', row.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('incoming').insert({ user_id: user!.id, source: row.source || 'New Source', amount: row.amount || 0, sort_order: (query.data?.length || 0) });
+        const { error } = await supabase.from('incoming').insert({ user_id: user!.id, source: row.source || 'New Source', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y });
         if (error) throw error;
       }
     },
@@ -132,14 +143,16 @@ export function useIncoming() {
   return { ...query, upsert, remove };
 }
 
-export function useOutgoing() {
+export function useOutgoing(month?: number, year?: number) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const m = month ?? new Date().getMonth() + 1;
+  const y = year ?? new Date().getFullYear();
 
   const query = useQuery({
-    queryKey: ['outgoing', user?.id],
+    queryKey: ['outgoing', user?.id, m, y],
     queryFn: async () => {
-      const { data, error } = await supabase.from('outgoing').select('*').order('sort_order');
+      const { data, error } = await supabase.from('outgoing').select('*').eq('month', m).eq('year', y).order('sort_order');
       if (error) throw error;
       return data as OutgoingRow[];
     },
@@ -152,7 +165,7 @@ export function useOutgoing() {
         const { error } = await supabase.from('outgoing').update({ category: row.category, amount: row.amount }).eq('id', row.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase.from('outgoing').insert({ user_id: user!.id, category: row.category || 'New Category', amount: row.amount || 0, sort_order: (query.data?.length || 0) });
+        const { error } = await supabase.from('outgoing').insert({ user_id: user!.id, category: row.category || 'New Category', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y });
         if (error) throw error;
       }
     },
@@ -170,14 +183,23 @@ export function useOutgoing() {
   return { ...query, upsert, remove };
 }
 
-export function useTransactions() {
+export function useTransactions(month?: number, year?: number) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const m = month ?? new Date().getMonth() + 1;
+  const y = year ?? new Date().getFullYear();
 
   const query = useQuery({
-    queryKey: ['transactions', user?.id],
+    queryKey: ['transactions', user?.id, m, y],
     queryFn: async () => {
-      const { data, error } = await supabase.from('transactions').select('*').order('date', { ascending: false });
+      const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
+      const endDate = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
+      const { data, error } = await supabase
+        .from('transactions')
+        .select('*')
+        .gte('date', startDate)
+        .lt('date', endDate)
+        .order('date', { ascending: false });
       if (error) throw error;
       return data as Transaction[];
     },
@@ -189,9 +211,7 @@ export function useTransactions() {
       const { error } = await supabase.from('transactions').insert({ ...row, user_id: user!.id });
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
   });
 
   const update = useMutation({
@@ -200,9 +220,7 @@ export function useTransactions() {
       const { error } = await supabase.from('transactions').update(rest).eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
   });
 
   const remove = useMutation({
@@ -210,9 +228,7 @@ export function useTransactions() {
       const { error } = await supabase.from('transactions').delete().eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['transactions'] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
   });
 
   return { ...query, add, update, remove };

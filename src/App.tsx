@@ -11,6 +11,7 @@ import SalaryBudgetPage from "@/pages/SalaryBudget";
 import IncomingPage from "@/pages/Incoming";
 import TransactionsPage from "@/pages/Transactions";
 import OutgoingPage from "@/pages/Outgoing";
+import Founder from "@/pages/Founder";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -33,9 +34,10 @@ const App = () => (
             <Route path="/auth" element={<Auth />} />
             <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/budget" element={<ProtectedRoute><SalaryBudgetPage /></ProtectedRoute>} />
-            <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
             <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
+            <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
             <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
+            <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

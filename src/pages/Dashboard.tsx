@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { useSalaryBudget, useIncoming, useTransactions, useActualByCategory, formatCurrency } from '@/hooks/useBudgetData';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle } from 'lucide-react';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import MonthYearSelector from '@/components/MonthYearSelector';
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
 
 const Dashboard = () => {
-  const budget = useSalaryBudget();
-  const incoming = useIncoming();
-  const transactions = useTransactions();
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState(new Date().getFullYear());
+  const budget = useSalaryBudget(month, year);
+  const incoming = useIncoming(month, year);
+  const transactions = useTransactions(month, year);
   const actualMap = useActualByCategory(transactions.data);
 
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
@@ -16,16 +20,11 @@ const Dashboard = () => {
   const totalIncoming = incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
   const totalOutgoing = transactions.data?.reduce((s, t) => s + Number(t.amount), 0) || 0;
   const remaining = totalIncoming - totalOutgoing;
-  const budgetRemaining = totalPlanned - totalActual;
+  const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
 
-  // Chart data
   const categoryData = Object.entries(actualMap).map(([name, value]) => ({ name, value }));
-  const inOutData = [
-    { name: 'Incoming', value: totalIncoming },
-    { name: 'Outgoing', value: totalOutgoing },
-  ];
   const barData = budget.data?.map(r => ({
     name: r.source,
     Planned: Number(r.planned),
@@ -33,19 +32,34 @@ const Dashboard = () => {
   })) || [];
 
   const stats = [
-    { label: 'Total Planned', value: totalPlanned, icon: Wallet, color: 'text-primary' },
-    { label: 'Total Actual', value: totalActual, icon: TrendingUp, color: 'text-accent' },
     { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-success' },
     { label: 'Total Outgoing', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive' },
     { label: 'Remaining Balance', value: remaining, icon: Wallet, color: remaining >= 0 ? 'text-success' : 'text-destructive' },
-    { label: 'Budget Remaining', value: budgetRemaining, icon: TrendingDown, color: budgetRemaining >= 0 ? 'text-success' : 'text-destructive' },
+    { label: 'Total Planned', value: totalPlanned, icon: PiggyBank, color: 'text-primary' },
+    { label: 'Total Spend', value: totalActual, icon: Receipt, color: 'text-accent' },
+    { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-success' : 'text-destructive' },
   ];
+
+  const renderCustomLabel = ({ name, percent, x, y, midAngle }: any) => {
+    const RADIAN = Math.PI / 180;
+    const radius = 95;
+    const cx2 = x + radius * Math.cos(-midAngle * RADIAN) * 0.1;
+    const cy2 = y + radius * Math.sin(-midAngle * RADIAN) * 0.1;
+    if (percent < 0.05) return null;
+    return (
+      <text x={cx2} y={cy2} fill="currentColor" textAnchor="middle" dominantBaseline="central" fontSize={11}>
+        {name} ({(percent * 100).toFixed(0)}%)
+      </text>
+    );
+  };
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
+        <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
+      </div>
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {stats.map(({ label, value, icon: Icon, color }) => (
           <Card key={label} className="border-0 shadow-sm">
@@ -60,7 +74,6 @@ const Dashboard = () => {
         ))}
       </div>
 
-      {/* Warnings */}
       {overBudgetCategories.length > 0 && (
         <Card className="border-destructive/30 bg-destructive/5">
           <CardContent className="p-4">
@@ -77,38 +90,23 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Charts */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {categoryData.length > 0 && (
           <Card className="border-0 shadow-sm">
             <CardContent className="p-4">
               <p className="text-sm font-semibold mb-3 text-foreground">Expense by Category</p>
-              <ResponsiveContainer width="100%" height={200}>
+              <ResponsiveContainer width="100%" height={250}>
                 <PieChart>
-                  <Pie data={categoryData} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={({ name }) => name}>
+                  <Pie data={categoryData} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={renderCustomLabel} labelLine={false}>
                     {categoryData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
                   <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
           </Card>
         )}
-
-        <Card className="border-0 shadow-sm">
-          <CardContent className="p-4">
-            <p className="text-sm font-semibold mb-3 text-foreground">Incoming vs Outgoing</p>
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie data={inOutData} cx="50%" cy="50%" outerRadius={70} dataKey="value" label={({ name }) => name}>
-                  <Cell fill="hsl(152, 60%, 52%)" />
-                  <Cell fill="hsl(0, 72%, 51%)" />
-                </Pie>
-                <Tooltip formatter={(v: number) => formatCurrency(v)} />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
       </div>
 
       {barData.length > 0 && (
