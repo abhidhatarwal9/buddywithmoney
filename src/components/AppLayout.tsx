@@ -1,13 +1,16 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
+import { exportAllToExcel } from '@/lib/exportToExcel';
 
 const tabs = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/budget', label: 'Budget', icon: Wallet },
+  { path: '/transactions', label: 'Transactions', icon: ArrowRightLeft, bigger: true },
   { path: '/incoming', label: 'Incoming', icon: ArrowDownCircle },
-  { path: '/transactions', label: 'Transactions', icon: ArrowRightLeft },
   { path: '/outgoing', label: 'Outgoing', icon: ArrowUpCircle },
 ];
 
@@ -15,10 +18,24 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { signOut, user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const budget = useSalaryBudget();
+  const incoming = useIncoming();
+  const outgoing = useOutgoing();
+  const transactions = useTransactions();
+  const actualMap = useActualByCategory(transactions.data);
+
+  const handleExport = () => {
+    exportAllToExcel(
+      budget.data || [],
+      incoming.data || [],
+      outgoing.data || [],
+      transactions.data || [],
+      actualMap,
+    );
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      {/* Top bar */}
       <header className="bg-card border-b border-border px-4 py-3 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -27,22 +44,43 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <span className="font-bold text-foreground text-lg hidden sm:inline">Smart Budget</span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground hidden sm:inline">{user?.email}</span>
-          <button onClick={signOut} className="text-muted-foreground hover:text-foreground transition-colors" title="Sign out">
-            <LogOut className="w-5 h-5" />
+          <button onClick={handleExport} className="text-muted-foreground hover:text-foreground transition-colors" title="Export to Excel">
+            <FileSpreadsheet className="w-5 h-5" />
           </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button className="text-muted-foreground hover:text-foreground transition-colors">
+                <Menu className="w-5 h-5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuItem className="gap-2">
+                <User className="w-4 h-4" />
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium">Profile</span>
+                  <span className="text-xs text-muted-foreground truncate max-w-[140px]">{user?.email}</span>
+                </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2" onClick={() => navigate('/founder')}>
+                <Heart className="w-4 h-4" />
+                <span>Founder</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 text-destructive" onClick={signOut}>
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
-      {/* Content */}
       <main className="flex-1 p-4 pb-24 max-w-4xl mx-auto w-full">
         {children}
       </main>
 
-      {/* Bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-30">
         <div className="flex justify-around max-w-lg mx-auto">
-          {tabs.map(({ path, label, icon: Icon }) => {
+          {tabs.map(({ path, label, icon: Icon, bigger }) => {
             const active = location.pathname === path;
             return (
               <button
@@ -53,7 +91,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className={bigger ? 'w-7 h-7' : 'w-5 h-5'} />
                 <span className="font-medium">{label}</span>
               </button>
             );

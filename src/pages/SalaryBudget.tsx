@@ -4,27 +4,20 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, Check, X, Pencil } from 'lucide-react';
+import MonthYearSelector from '@/components/MonthYearSelector';
 
 const SalaryBudgetPage = () => {
-  const { data: rows, isLoading, upsert, remove } = useSalaryBudget();
-  const { data: transactions } = useTransactions();
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState(new Date().getFullYear());
+  const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
+  const { data: transactions } = useTransactions(month, year);
   const actualMap = useActualByCategory(transactions);
   const [editId, setEditId] = useState<string | null>(null);
   const [editSource, setEditSource] = useState('');
   const [editPlanned, setEditPlanned] = useState('');
 
-  const startEdit = (id: string, source: string, planned: number) => {
-    setEditId(id);
-    setEditSource(source);
-    setEditPlanned(String(planned));
-  };
-
-  const saveEdit = () => {
-    if (editId) {
-      upsert.mutate({ id: editId, source: editSource, planned: Number(editPlanned) });
-      setEditId(null);
-    }
-  };
+  const startEdit = (id: string, source: string, planned: number) => { setEditId(id); setEditSource(source); setEditPlanned(String(planned)); };
+  const saveEdit = () => { if (editId) { upsert.mutate({ id: editId, source: editSource, planned: Number(editPlanned) }); setEditId(null); } };
 
   const totalPlanned = rows?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
@@ -33,11 +26,14 @@ const SalaryBudgetPage = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold text-foreground">Salary Budget</h1>
-        <Button size="sm" onClick={() => upsert.mutate({ source: 'New Category', planned: 0 })}>
-          <Plus className="w-4 h-4 mr-1" /> Add
-        </Button>
+        <div className="flex items-center gap-2">
+          <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
+          <Button size="sm" onClick={() => upsert.mutate({ source: 'New Category', planned: 0 })}>
+            <Plus className="w-4 h-4 mr-1" /> Add
+          </Button>
+        </div>
       </div>
 
       <Card className="border-0 shadow-sm overflow-hidden">
@@ -50,7 +46,7 @@ const SalaryBudgetPage = () => {
                   <th className="text-right p-3 font-medium text-muted-foreground">Planned</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Actual</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Variance</th>
-                  <th className="p-3 w-20"></th>
+                  <th className="p-3 w-24"></th>
                 </tr>
               </thead>
               <tbody>
@@ -58,7 +54,6 @@ const SalaryBudgetPage = () => {
                   const actual = actualMap[row.source] || 0;
                   const variance = Number(row.planned) - actual;
                   const isEditing = editId === row.id;
-
                   return (
                     <tr key={row.id} className="border-b border-border last:border-0">
                       {isEditing ? (
@@ -67,9 +62,9 @@ const SalaryBudgetPage = () => {
                           <td className="p-2"><Input type="number" value={editPlanned} onChange={e => setEditPlanned(e.target.value)} className="h-8 text-right" /></td>
                           <td className="p-3 text-right text-muted-foreground">{formatCurrency(actual)}</td>
                           <td className="p-3 text-right">{formatCurrency(Number(editPlanned) - actual)}</td>
-                          <td className="p-2 flex gap-1">
-                            <button onClick={saveEdit} className="text-success"><Check className="w-4 h-4" /></button>
-                            <button onClick={() => setEditId(null)} className="text-muted-foreground"><X className="w-4 h-4" /></button>
+                          <td className="p-2 flex gap-2">
+                            <button onClick={saveEdit} className="text-success"><Check className="w-5 h-5" /></button>
+                            <button onClick={() => setEditId(null)} className="text-muted-foreground"><X className="w-5 h-5" /></button>
                           </td>
                         </>
                       ) : (
@@ -77,12 +72,10 @@ const SalaryBudgetPage = () => {
                           <td className="p-3 font-medium text-foreground">{row.source}</td>
                           <td className="p-3 text-right text-foreground">{formatCurrency(Number(row.planned))}</td>
                           <td className="p-3 text-right text-muted-foreground">{formatCurrency(actual)}</td>
-                          <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-success'}`}>
-                            {formatCurrency(variance)}
-                          </td>
-                          <td className="p-2 flex gap-1">
-                            <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground"><Pencil className="w-4 h-4" /></button>
-                            <button onClick={() => remove.mutate(row.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-4 h-4" /></button>
+                          <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-success'}`}>{formatCurrency(variance)}</td>
+                          <td className="p-2 flex gap-2">
+                            <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
+                            <button onClick={() => remove.mutate(row.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
                           </td>
                         </>
                       )}
@@ -95,9 +88,7 @@ const SalaryBudgetPage = () => {
                   <td className="p-3 text-foreground">Total</td>
                   <td className="p-3 text-right text-foreground">{formatCurrency(totalPlanned)}</td>
                   <td className="p-3 text-right text-muted-foreground">{formatCurrency(totalActual)}</td>
-                  <td className={`p-3 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-success'}`}>
-                    {formatCurrency(totalPlanned - totalActual)}
-                  </td>
+                  <td className={`p-3 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-success'}`}>{formatCurrency(totalPlanned - totalActual)}</td>
                   <td></td>
                 </tr>
               </tfoot>
