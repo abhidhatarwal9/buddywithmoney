@@ -1,10 +1,12 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { exportAllToExcel } from '@/lib/exportToExcel';
+import { Switch } from '@/components/ui/switch';
+import { useTheme } from '@/hooks/useTheme';
 
 const tabs = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -23,6 +25,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const outgoing = useOutgoing();
   const transactions = useTransactions();
   const actualMap = useActualByCategory(transactions.data);
+  const { theme, toggleTheme } = useTheme();
 
   const handleExport = () => {
     exportAllToExcel(
@@ -41,7 +44,8 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
             <Wallet className="w-4 h-4 text-primary" />
           </div>
-          <span className="font-bold text-foreground text-lg hidden sm:inline">Smart Budget</span>
+          <span className="font-bold text-foreground text-lg hidden sm:inline">Buddy with Money</span>
+          <span className="font-bold text-foreground text-base sm:hidden">BWM</span>
         </div>
         <div className="flex items-center gap-3">
           <button onClick={handleExport} className="text-muted-foreground hover:text-foreground transition-colors" title="Export to Excel">
@@ -60,6 +64,13 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   <span className="text-sm font-medium">Profile</span>
                   <span className="text-xs text-muted-foreground truncate max-w-[140px]">{user?.email}</span>
                 </div>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="gap-2 justify-between" onSelect={e => e.preventDefault()} onClick={toggleTheme}>
+                <div className="flex items-center gap-2">
+                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  <span>Dark Mode</span>
+                </div>
+                <Switch checked={theme === 'dark'} />
               </DropdownMenuItem>
               <DropdownMenuItem className="gap-2" onClick={() => navigate('/founder')}>
                 <Heart className="w-4 h-4" />

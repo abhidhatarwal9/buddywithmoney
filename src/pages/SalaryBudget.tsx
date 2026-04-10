@@ -27,7 +27,7 @@ const SalaryBudgetPage = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-2xl font-bold text-foreground">Salary Budget</h1>
+        <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">Salary Budget</h1>
         <div className="flex items-center gap-2">
           <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
           <Button size="sm" onClick={() => upsert.mutate({ source: 'New Category', planned: 0 })}>
@@ -36,12 +36,12 @@ const SalaryBudgetPage = () => {
         </div>
       </div>
 
-      <Card className="border-0 shadow-sm overflow-hidden">
+      <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-blue-50/30 dark:to-blue-950/10">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border bg-muted/50">
+                <tr className="border-b border-border bg-primary/5">
                   <th className="text-left p-3 font-medium text-muted-foreground">Source</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Planned</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Actual</th>
@@ -55,7 +55,7 @@ const SalaryBudgetPage = () => {
                   const variance = Number(row.planned) - actual;
                   const isEditing = editId === row.id;
                   return (
-                    <tr key={row.id} className="border-b border-border last:border-0">
+                    <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
                       {isEditing ? (
                         <>
                           <td className="p-2"><Input value={editSource} onChange={e => setEditSource(e.target.value)} className="h-8" /></td>
@@ -63,7 +63,7 @@ const SalaryBudgetPage = () => {
                           <td className="p-3 text-right text-muted-foreground">{formatCurrency(actual)}</td>
                           <td className="p-3 text-right">{formatCurrency(Number(editPlanned) - actual)}</td>
                           <td className="p-2 flex gap-2">
-                            <button onClick={saveEdit} className="text-success"><Check className="w-5 h-5" /></button>
+                            <button onClick={saveEdit} className="text-emerald-500"><Check className="w-5 h-5" /></button>
                             <button onClick={() => setEditId(null)} className="text-muted-foreground"><X className="w-5 h-5" /></button>
                           </td>
                         </>
@@ -72,7 +72,7 @@ const SalaryBudgetPage = () => {
                           <td className="p-3 font-medium text-foreground">{row.source}</td>
                           <td className="p-3 text-right text-foreground">{formatCurrency(Number(row.planned))}</td>
                           <td className="p-3 text-right text-muted-foreground">{formatCurrency(actual)}</td>
-                          <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-success'}`}>{formatCurrency(variance)}</td>
+                          <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatCurrency(variance)}</td>
                           <td className="p-2 flex gap-2">
                             <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
                             <button onClick={() => remove.mutate(row.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
@@ -84,11 +84,11 @@ const SalaryBudgetPage = () => {
                 })}
               </tbody>
               <tfoot>
-                <tr className="bg-muted/50 font-semibold">
+                <tr className="bg-primary/5 font-semibold">
                   <td className="p-3 text-foreground">Total</td>
                   <td className="p-3 text-right text-foreground">{formatCurrency(totalPlanned)}</td>
                   <td className="p-3 text-right text-muted-foreground">{formatCurrency(totalActual)}</td>
-                  <td className={`p-3 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-success'}`}>{formatCurrency(totalPlanned - totalActual)}</td>
+                  <td className={`p-3 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatCurrency(totalPlanned - totalActual)}</td>
                   <td></td>
                 </tr>
               </tfoot>

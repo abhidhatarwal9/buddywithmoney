@@ -53,7 +53,7 @@ const TransactionsPage = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-2xl font-bold text-foreground">Transactions</h1>
+        <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">Transactions</h1>
         <div className="flex items-center gap-2">
           <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
           <Button size="sm" variant="outline" onClick={() => setShowFilters(!showFilters)}>
@@ -100,7 +100,7 @@ const TransactionsPage = () => {
       </div>
 
       {showFilters && (
-        <Card className="border-0 shadow-sm">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-50/20 dark:to-violet-950/10">
           <CardContent className="p-3 grid grid-cols-2 gap-2">
             <div>
               <label className="text-xs text-muted-foreground">Category</label>
@@ -126,14 +126,14 @@ const TransactionsPage = () => {
         </Card>
       )}
 
-      <Card className="border-0 shadow-sm overflow-hidden">
+      <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-violet-50/20 dark:to-violet-950/10">
         <CardContent className="p-0">
           {filtered.length === 0 ? (
             <p className="p-6 text-center text-muted-foreground">No transactions yet. Add one to get started!</p>
           ) : (
             <div className="divide-y divide-border">
               {filtered.map(tx => (
-                <div key={tx.id} className="p-3 flex items-center gap-3">
+                <div key={tx.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors">
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground truncate">{tx.category_name}</p>
                     <p className="text-xs text-muted-foreground">{tx.date} · {tx.payment_method}{tx.notes ? ` · ${tx.notes}` : ''}</p>
