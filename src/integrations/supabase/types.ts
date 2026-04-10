@@ -19,28 +19,34 @@ export type Database = {
           amount: number
           created_at: string
           id: string
+          month: number
           sort_order: number
           source: string
           updated_at: string
           user_id: string
+          year: number
         }
         Insert: {
           amount?: number
           created_at?: string
           id?: string
+          month?: number
           sort_order?: number
           source: string
           updated_at?: string
           user_id: string
+          year?: number
         }
         Update: {
           amount?: number
           created_at?: string
           id?: string
+          month?: number
           sort_order?: number
           source?: string
           updated_at?: string
           user_id?: string
+          year?: number
         }
         Relationships: []
       }
@@ -50,27 +56,33 @@ export type Database = {
           category: string
           created_at: string
           id: string
+          month: number
           sort_order: number
           updated_at: string
           user_id: string
+          year: number
         }
         Insert: {
           amount?: number
           category: string
           created_at?: string
           id?: string
+          month?: number
           sort_order?: number
           updated_at?: string
           user_id: string
+          year?: number
         }
         Update: {
           amount?: number
           category?: string
           created_at?: string
           id?: string
+          month?: number
           sort_order?: number
           updated_at?: string
           user_id?: string
+          year?: number
         }
         Relationships: []
       }
@@ -78,29 +90,35 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          month: number
           planned: number
           sort_order: number
           source: string
           updated_at: string
           user_id: string
+          year: number
         }
         Insert: {
           created_at?: string
           id?: string
+          month?: number
           planned?: number
           sort_order?: number
           source: string
           updated_at?: string
           user_id: string
+          year?: number
         }
         Update: {
           created_at?: string
           id?: string
+          month?: number
           planned?: number
           sort_order?: number
           source?: string
           updated_at?: string
           user_id?: string
+          year?: number
         }
         Relationships: []
       }
