@@ -11,6 +11,7 @@ const IncomingPage = () => {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
   const { data: rows, isLoading, upsert, remove } = useIncoming(month, year);
+  const { formatAmount } = useCurrency();
   const [editId, setEditId] = useState<string | null>(null);
   const [editSource, setEditSource] = useState('');
   const [editAmount, setEditAmount] = useState('');

@@ -17,6 +17,7 @@ const TransactionsPage = () => {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
   const { data: categories } = useSalaryBudget(month, year);
+  const { formatAmount } = useCurrency();
   const [open, setOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);

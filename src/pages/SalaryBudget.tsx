@@ -13,6 +13,7 @@ const SalaryBudgetPage = () => {
   const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
   const { data: transactions } = useTransactions(month, year);
   const actualMap = useActualByCategory(transactions);
+  const { formatAmount } = useCurrency();
   const [editId, setEditId] = useState<string | null>(null);
   const [editSource, setEditSource] = useState('');
   const [editPlanned, setEditPlanned] = useState('');
