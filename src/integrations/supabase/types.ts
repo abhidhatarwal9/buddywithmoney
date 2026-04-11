@@ -122,6 +122,51 @@ export type Database = {
         }
         Relationships: []
       }
+      savings: {
+        Row: {
+          amount_invested: number
+          created_at: string
+          current_value: number
+          id: string
+          month: number
+          name: string
+          notes: string | null
+          sort_order: number
+          type: string
+          updated_at: string
+          user_id: string
+          year: number
+        }
+        Insert: {
+          amount_invested?: number
+          created_at?: string
+          current_value?: number
+          id?: string
+          month?: number
+          name: string
+          notes?: string | null
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          user_id: string
+          year?: number
+        }
+        Update: {
+          amount_invested?: number
+          created_at?: string
+          current_value?: number
+          id?: string
+          month?: number
+          name?: string
+          notes?: string | null
+          sort_order?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           amount: number
@@ -132,6 +177,7 @@ export type Database = {
           id: string
           notes: string | null
           payment_method: string
+          receipt_image_url: string | null
           updated_at: string
           user_id: string
         }
@@ -144,6 +190,7 @@ export type Database = {
           id?: string
           notes?: string | null
           payment_method?: string
+          receipt_image_url?: string | null
           updated_at?: string
           user_id: string
         }
@@ -156,6 +203,7 @@ export type Database = {
           id?: string
           notes?: string | null
           payment_method?: string
+          receipt_image_url?: string | null
           updated_at?: string
           user_id?: string
         }
