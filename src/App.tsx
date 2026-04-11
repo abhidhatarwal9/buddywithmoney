@@ -11,6 +11,7 @@ import SalaryBudgetPage from "@/pages/SalaryBudget";
 import IncomingPage from "@/pages/Incoming";
 import TransactionsPage from "@/pages/Transactions";
 import OutgoingPage from "@/pages/Outgoing";
+import SavingsPage from "@/pages/Savings";
 import Founder from "@/pages/Founder";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -37,6 +38,7 @@ const App = () => (
             <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
             <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
             <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
+            <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
             <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>

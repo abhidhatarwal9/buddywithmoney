@@ -5,8 +5,9 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Trash2, Pencil, Filter } from 'lucide-react';
+import { Plus, Trash2, Pencil, Filter, Camera, Receipt } from 'lucide-react';
 import MonthYearSelector from '@/components/MonthYearSelector';
+import ReceiptScanner from '@/components/ReceiptScanner';
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
@@ -16,11 +17,13 @@ const TransactionsPage = () => {
   const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
   const { data: categories } = useSalaryBudget(month, year);
   const [open, setOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [form, setForm] = useState({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '' });
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMethod, setFilterMethod] = useState('all');
   const [showFilters, setShowFilters] = useState(false);
+  const [receiptView, setReceiptView] = useState<string | null>(null);
 
   const resetForm = () => { setForm({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '' }); setEditingTx(null); };
   const openAdd = () => { resetForm(); setOpen(true); };
@@ -42,6 +45,10 @@ const TransactionsPage = () => {
     setForm(f => ({ ...f, category_id: catId, category_name: cat?.source || '' }));
   };
 
+  const handleReceiptSave = (data: any) => {
+    add.mutate(data);
+  };
+
   let filtered = transactions || [];
   if (filterCategory !== 'all') filtered = filtered.filter(t => t.category_name === filterCategory);
   if (filterMethod !== 'all') filtered = filtered.filter(t => t.payment_method === filterMethod);
@@ -58,6 +65,10 @@ const TransactionsPage = () => {
           <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
           <Button size="sm" variant="outline" onClick={() => setShowFilters(!showFilters)}>
             <Filter className="w-4 h-4" />
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setScanOpen(true)} className="gap-1">
+            <Camera className="w-4 h-4" />
+            <span className="hidden sm:inline">Scan</span>
           </Button>
           <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
             <DialogTrigger asChild>
@@ -129,11 +140,16 @@ const TransactionsPage = () => {
       <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-violet-50/20 dark:to-violet-950/10">
         <CardContent className="p-0">
           {filtered.length === 0 ? (
-            <p className="p-6 text-center text-muted-foreground">No transactions yet. Add one to get started!</p>
+            <p className="p-6 text-center text-muted-foreground">No transactions yet. Add one or scan a receipt!</p>
           ) : (
             <div className="divide-y divide-border">
               {filtered.map(tx => (
                 <div key={tx.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors">
+                  {'receipt_image_url' in tx && (tx as any).receipt_image_url && (
+                    <button onClick={() => setReceiptView((tx as any).receipt_image_url)} className="shrink-0">
+                      <Receipt className="w-4 h-4 text-primary" />
+                    </button>
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground truncate">{tx.category_name}</p>
                     <p className="text-xs text-muted-foreground">{tx.date} · {tx.payment_method}{tx.notes ? ` · ${tx.notes}` : ''}</p>
@@ -153,6 +169,15 @@ const TransactionsPage = () => {
       {filtered.length > 0 && (
         <div className="text-right text-sm font-semibold text-foreground">Total: {formatCurrency(total)}</div>
       )}
+
+      <ReceiptScanner open={scanOpen} onOpenChange={setScanOpen} categories={categories || []} onSave={handleReceiptSave} />
+
+      <Dialog open={!!receiptView} onOpenChange={() => setReceiptView(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Receipt</DialogTitle></DialogHeader>
+          {receiptView && <img src={receiptView} alt="Receipt" className="w-full rounded-lg" />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

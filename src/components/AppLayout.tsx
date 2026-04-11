@@ -1,6 +1,6 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
@@ -11,9 +11,10 @@ import { useTheme } from '@/hooks/useTheme';
 const tabs = [
   { path: '/', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/budget', label: 'Budget', icon: Wallet },
-  { path: '/transactions', label: 'Transactions', icon: ArrowRightLeft, bigger: true },
-  { path: '/incoming', label: 'Incoming', icon: ArrowDownCircle },
-  { path: '/outgoing', label: 'Outgoing', icon: ArrowUpCircle },
+  { path: '/transactions', label: 'Txns', icon: ArrowRightLeft, bigger: true },
+  { path: '/incoming', label: 'In', icon: ArrowDownCircle },
+  { path: '/outgoing', label: 'Out', icon: ArrowUpCircle },
+  { path: '/savings', label: 'Save', icon: PiggyBank },
 ];
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
