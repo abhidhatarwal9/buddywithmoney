@@ -61,7 +61,7 @@ const IncomingPage = () => {
                     ) : (
                       <>
                         <td className="p-3 font-medium text-foreground">{row.source}</td>
-                        <td className="p-3 text-right text-foreground">{formatCurrency(Number(row.amount))}</td>
+                        <td className="p-3 text-right text-foreground">{formatAmount(Number(row.amount))}</td>
                         <td className="p-2 flex gap-2">
                           <button onClick={() => startEdit(row.id, row.source, Number(row.amount))} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
                           <button onClick={() => remove.mutate(row.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
@@ -75,7 +75,7 @@ const IncomingPage = () => {
             <tfoot>
               <tr className="bg-emerald-500/5 font-semibold">
                 <td className="p-3 text-foreground">Total</td>
-                <td className="p-3 text-right text-foreground">{formatCurrency(total)}</td>
+                <td className="p-3 text-right text-foreground">{formatAmount(total)}</td>
                 <td></td>
               </tr>
             </tfoot>
