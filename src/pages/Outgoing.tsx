@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useOutgoing, formatCurrency } from '@/hooks/useBudgetData';
+import { useOutgoing } from '@/hooks/useBudgetData';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';

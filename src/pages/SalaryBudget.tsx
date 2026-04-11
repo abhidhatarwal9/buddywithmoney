@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useSalaryBudget, useTransactions, useActualByCategory, formatCurrency } from '@/hooks/useBudgetData';
+import { useSalaryBudget, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
