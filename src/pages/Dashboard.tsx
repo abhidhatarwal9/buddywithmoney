@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory, formatCurrency } from '@/hooks/useBudgetData';
+import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings } from '@/hooks/useSavings';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, TrendingUp, Activity } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
@@ -9,9 +10,32 @@ import MonthYearSelector from '@/components/MonthYearSelector';
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
 const SAVINGS_COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(280, 60%, 55%)', 'hsl(0, 72%, 51%)', 'hsl(180, 60%, 50%)', 'hsl(330, 60%, 55%)'];
 
+// Map transaction category names to savings types
+const SAVINGS_CATEGORY_MAP: Record<string, string> = {
+  'pf': 'PF', 'provident fund': 'PF', 'epf': 'PF',
+  'sip': 'SIP', 'mutual fund': 'Mutual Funds', 'mutual funds': 'Mutual Funds',
+  'stocks': 'Stocks', 'stock': 'Stocks', 'shares': 'Stocks',
+  'fd': 'FD', 'fixed deposit': 'FD',
+  'crypto': 'Crypto', 'bitcoin': 'Crypto',
+};
+
+function detectSavingsFromTransactions(transactions: any[] | undefined): Record<string, number> {
+  const map: Record<string, number> = {};
+  if (!transactions) return map;
+  for (const t of transactions) {
+    const key = t.category_name?.toLowerCase();
+    const savingsType = SAVINGS_CATEGORY_MAP[key];
+    if (savingsType) {
+      map[savingsType] = (map[savingsType] || 0) + Number(t.amount);
+    }
+  }
+  return map;
+}
+
 const Dashboard = () => {
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
+  const { formatAmount } = useCurrency();
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
   const outgoing = useOutgoing(month, year);
@@ -19,7 +43,6 @@ const Dashboard = () => {
   const savings = useSavings(month, year);
   const actualMap = useActualByCategory(transactions.data);
 
-  // Previous month data for alerts
   const prevMonth = month === 1 ? 12 : month - 1;
   const prevYear = month === 1 ? year - 1 : year;
   const prevSavings = useSavings(prevMonth, prevYear);
@@ -33,8 +56,18 @@ const Dashboard = () => {
   const remaining = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
 
-  const totalSavings = savings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
-  const totalSavingsValue = savings.data?.reduce((s, r) => s + Number(r.current_value), 0) || 0;
+  // Combine manual savings + auto-detected from transactions
+  const manualSavingsByType: Record<string, number> = {};
+  savings.data?.forEach(s => { manualSavingsByType[s.type] = (manualSavingsByType[s.type] || 0) + Number(s.amount_invested); });
+  const txSavings = detectSavingsFromTransactions(transactions.data);
+
+  // Merge: manual savings take priority, txSavings fill gaps
+  const mergedSavingsByType: Record<string, number> = { ...manualSavingsByType };
+  for (const [type, amount] of Object.entries(txSavings)) {
+    mergedSavingsByType[type] = (mergedSavingsByType[type] || 0) + amount;
+  }
+
+  const totalSavings = Object.values(mergedSavingsByType).reduce((s, v) => s + v, 0);
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
@@ -51,17 +84,12 @@ const Dashboard = () => {
     }
   });
 
-  // Financial health
   const savingsRate = totalIncoming > 0 ? (totalSavings / totalIncoming) * 100 : 0;
-  const expenseRatio = totalIncoming > 0 ? (totalActual / totalIncoming) * 100 : 0;
 
   const categoryData = Object.entries(actualMap).map(([name, value]) => ({ name, value }));
   const barData = budget.data?.map(r => ({ name: r.source, Planned: Number(r.planned), Actual: actualMap[r.source] || 0 })) || [];
 
-  // Savings breakdown by type
-  const savingsByType: Record<string, number> = {};
-  savings.data?.forEach(s => { savingsByType[s.type] = (savingsByType[s.type] || 0) + Number(s.amount_invested); });
-  const savingsPieData = Object.entries(savingsByType).map(([name, value]) => ({ name, value }));
+  const savingsPieData = Object.entries(mergedSavingsByType).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
 
   const stats = [
     { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500' },
@@ -87,29 +115,11 @@ const Dashboard = () => {
                 <Icon className={`w-4 h-4 ${color}`} />
                 <span className="text-xs text-muted-foreground">{label}</span>
               </div>
-              <p className={`text-lg font-bold ${color}`}>{formatCurrency(value)}</p>
+              <p className={`text-lg font-bold ${color}`}>{formatAmount(value)}</p>
             </CardContent>
           </Card>
         ))}
       </div>
-
-      {/* Savings Summary */}
-      {totalSavings > 0 && (
-        <div className="grid grid-cols-2 gap-3">
-          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2 mb-1"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-xs text-muted-foreground">Monthly Savings</span></div>
-              <p className="text-lg font-bold text-teal-600">{formatCurrency(totalSavings)}</p>
-            </CardContent>
-          </Card>
-          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-emerald-50/30 dark:to-emerald-950/20">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-2 mb-1"><TrendingUp className="w-4 h-4 text-emerald-500" /><span className="text-xs text-muted-foreground">Portfolio Value</span></div>
-              <p className="text-lg font-bold text-emerald-600">{formatCurrency(totalSavingsValue)}</p>
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       {/* Smart Alerts */}
       {alerts.length > 0 && (
@@ -126,20 +136,64 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Financial Health */}
+      {/* Savings Section: invested amounts by type + total + pie chart */}
+      {(savingsPieData.length > 0 || totalSavings > 0) && (
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <PiggyBank className="w-4 h-4 text-teal-500" />
+              <span className="text-sm font-semibold text-foreground">Savings & Investments</span>
+              {totalIncoming > 0 && (
+                <span className={`text-xs ml-auto ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                  Savings Rate: {savingsRate.toFixed(1)}%
+                </span>
+              )}
+            </div>
+
+            {/* Individual amounts */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">
+              {savingsPieData.map(({ name, value }) => (
+                <div key={name} className="bg-muted/40 rounded-lg p-2">
+                  <p className="text-xs text-muted-foreground">{name}</p>
+                  <p className="text-sm font-bold text-foreground">{formatAmount(value)}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Total */}
+            <div className="bg-teal-500/10 rounded-lg p-3 mb-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-foreground">Total Invested</span>
+                <span className="text-lg font-bold text-teal-600">{formatAmount(totalSavings)}</span>
+              </div>
+            </div>
+
+            {/* Pie chart */}
+            {savingsPieData.length > 1 && (
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={savingsPieData} cx="50%" cy="50%" outerRadius={75} dataKey="value" labelLine={false}>
+                    {savingsPieData.map((_, i) => <Cell key={i} fill={SAVINGS_COLORS[i % SAVINGS_COLORS.length]} />)}
+                  </Pie>
+                  <Tooltip formatter={(v: number) => formatAmount(v)} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Financial Health - only savings rate, no expense ratio */}
       {totalIncoming > 0 && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-xs text-muted-foreground">Savings Rate</p>
-                <p className={`text-lg font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Expense Ratio</p>
-                <p className={`text-lg font-bold ${expenseRatio <= 70 ? 'text-emerald-500' : 'text-destructive'}`}>{expenseRatio.toFixed(1)}%</p>
-              </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Savings Rate</p>
+              <p className={`text-lg font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
+              </p>
             </div>
           </CardContent>
         </Card>
@@ -155,23 +209,7 @@ const Dashboard = () => {
                   <Pie data={categoryData} cx="50%" cy="50%" outerRadius={80} dataKey="value" labelLine={false}>
                     {categoryData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                   </Pie>
-                  <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                </PieChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        )}
-
-        {savingsPieData.length > 0 && (
-          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/20 dark:to-teal-950/10">
-            <CardContent className="p-4">
-              <p className="text-sm font-semibold mb-3 text-foreground">Savings Breakdown</p>
-              <ResponsiveContainer width="100%" height={250}>
-                <PieChart>
-                  <Pie data={savingsPieData} cx="50%" cy="50%" outerRadius={80} dataKey="value" labelLine={false}>
-                    {savingsPieData.map((_, i) => <Cell key={i} fill={SAVINGS_COLORS[i % SAVINGS_COLORS.length]} />)}
-                  </Pie>
-                  <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                  <Tooltip formatter={(v: number) => formatAmount(v)} />
                 </PieChart>
               </ResponsiveContainer>
             </CardContent>
@@ -187,7 +225,7 @@ const Dashboard = () => {
               <BarChart data={barData}>
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(v: number) => formatCurrency(v)} />
+                <Tooltip formatter={(v: number) => formatAmount(v)} />
                 <Bar dataKey="Planned" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="Actual" fill="hsl(152, 60%, 52%)" radius={[4, 4, 0, 0]} />
               </BarChart>

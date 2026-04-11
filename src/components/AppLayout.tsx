@@ -1,8 +1,9 @@
 import { useAuth } from '@/contexts/AuthContext';
+import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { exportAllToExcel } from '@/lib/exportToExcel';
 import { Switch } from '@/components/ui/switch';
@@ -27,6 +28,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const transactions = useTransactions();
   const actualMap = useActualByCategory(transactions.data);
   const { theme, toggleTheme } = useTheme();
+  const { currency, setCurrencyCode } = useCurrency();
 
   const handleExport = () => {
     exportAllToExcel(
@@ -58,7 +60,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 <Menu className="w-5 h-5" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem className="gap-2">
                 <User className="w-4 h-4" />
                 <div className="flex flex-col">
@@ -66,6 +68,20 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   <span className="text-xs text-muted-foreground truncate max-w-[140px]">{user?.email}</span>
                 </div>
               </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger className="gap-2">
+                  <Globe className="w-4 h-4" />
+                  <span>Currency ({currency.code})</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {CURRENCIES.map(c => (
+                    <DropdownMenuItem key={c.code} onClick={() => setCurrencyCode(c.code)} className={cn(c.code === currency.code && 'bg-primary/10')}>
+                      <span className="w-6">{c.symbol}</span>
+                      <span>{c.code} — {c.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
               <DropdownMenuItem className="gap-2 justify-between" onSelect={e => e.preventDefault()} onClick={toggleTheme}>
                 <div className="flex items-center gap-2">
                   {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

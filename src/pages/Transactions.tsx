@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useTransactions, useSalaryBudget, formatCurrency, type Transaction } from '@/hooks/useBudgetData';
+import { useTransactions, useSalaryBudget, type Transaction } from '@/hooks/useBudgetData';
+import { useCurrency } from '@/contexts/CurrencyContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ const TransactionsPage = () => {
   const [year, setYear] = useState(new Date().getFullYear());
   const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
   const { data: categories } = useSalaryBudget(month, year);
+  const { formatAmount } = useCurrency();
   const [open, setOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -154,7 +156,7 @@ const TransactionsPage = () => {
                     <p className="font-medium text-foreground truncate">{tx.category_name}</p>
                     <p className="text-xs text-muted-foreground">{tx.date} · {tx.payment_method}{tx.notes ? ` · ${tx.notes}` : ''}</p>
                   </div>
-                  <p className="font-semibold text-foreground whitespace-nowrap">{formatCurrency(Number(tx.amount))}</p>
+                  <p className="font-semibold text-foreground whitespace-nowrap">{formatAmount(Number(tx.amount))}</p>
                   <div className="flex gap-2 shrink-0">
                     <button onClick={() => openEdit(tx)} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
                     <button onClick={() => remove.mutate(tx.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
@@ -167,7 +169,7 @@ const TransactionsPage = () => {
       </Card>
 
       {filtered.length > 0 && (
-        <div className="text-right text-sm font-semibold text-foreground">Total: {formatCurrency(total)}</div>
+        <div className="text-right text-sm font-semibold text-foreground">Total: {formatAmount(total)}</div>
       )}
 
       <ReceiptScanner open={scanOpen} onOpenChange={setScanOpen} categories={categories || []} onSave={handleReceiptSave} />
