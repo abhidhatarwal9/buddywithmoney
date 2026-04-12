@@ -1,25 +1,56 @@
 import { useState } from 'react';
 import { useSalaryBudget, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Plus, Trash2, Check, X, Pencil } from 'lucide-react';
-import MonthYearSelector from '@/components/MonthYearSelector';
+import { Badge } from '@/components/ui/badge';
+import { Plus, Trash2, Check, X, Pencil, Copy } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
+import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 
 const SalaryBudgetPage = () => {
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
-  const [year, setYear] = useState(new Date().getFullYear());
+  const { month, year, label } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
   const { data: transactions } = useTransactions(month, year);
   const actualMap = useActualByCategory(transactions);
   const { formatAmount } = useCurrency();
+  const { user } = useAuth();
   const [editId, setEditId] = useState<string | null>(null);
   const [editSource, setEditSource] = useState('');
   const [editPlanned, setEditPlanned] = useState('');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
 
   const startEdit = (id: string, source: string, planned: number) => { setEditId(id); setEditSource(source); setEditPlanned(String(planned)); };
   const saveEdit = () => { if (editId) { upsert.mutate({ id: editId, source: editSource, planned: Number(editPlanned) }); setEditId(null); } };
+  const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
+
+  const copyFromLastMonth = async () => {
+    if (!user) return;
+    setCopying(true);
+    const prevMonth = month === 1 ? 12 : month - 1;
+    const prevYear = month === 1 ? year - 1 : year;
+    const { data: prevRows } = await supabase.from('salary_budget').select('*').eq('month', prevMonth).eq('year', prevYear).eq('user_id', user.id);
+    if (!prevRows || prevRows.length === 0) {
+      toast.error('No budget found for previous month');
+      setCopying(false);
+      return;
+    }
+    const newRows = prevRows.map((r, i) => ({
+      user_id: user.id, source: r.source, planned: r.planned, sort_order: i, month, year,
+    }));
+    const { error } = await supabase.from('salary_budget').insert(newRows);
+    if (error) toast.error('Failed to copy budget');
+    else {
+      toast.success('Budget copied from last month!');
+      window.location.reload();
+    }
+    setCopying(false);
+  };
 
   const totalPlanned = rows?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
@@ -29,9 +60,15 @@ const SalaryBudgetPage = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">Salary Budget</h1>
+        <div>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">Salary Budget</h1>
+          <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
+        </div>
         <div className="flex items-center gap-2">
-          <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
+          <Button size="sm" variant="outline" onClick={copyFromLastMonth} disabled={copying} className="gap-1">
+            <Copy className="w-3 h-3" />
+            <span className="text-xs">Copy Last</span>
+          </Button>
           <Button size="sm" onClick={() => upsert.mutate({ source: 'New Category', planned: 0 })}>
             <Plus className="w-4 h-4 mr-1" /> Add
           </Button>
@@ -65,8 +102,8 @@ const SalaryBudgetPage = () => {
                           <td className="p-3 text-right text-muted-foreground">{formatAmount(actual)}</td>
                           <td className="p-3 text-right">{formatAmount(Number(editPlanned) - actual)}</td>
                           <td className="p-2 flex gap-2">
-                            <button onClick={saveEdit} className="text-emerald-500"><Check className="w-5 h-5" /></button>
-                            <button onClick={() => setEditId(null)} className="text-muted-foreground"><X className="w-5 h-5" /></button>
+                            <button onClick={saveEdit} className="text-emerald-500 active:scale-90 transition-transform"><Check className="w-5 h-5" /></button>
+                            <button onClick={() => setEditId(null)} className="text-muted-foreground active:scale-90 transition-transform"><X className="w-5 h-5" /></button>
                           </td>
                         </>
                       ) : (
@@ -76,8 +113,8 @@ const SalaryBudgetPage = () => {
                           <td className="p-3 text-right text-muted-foreground">{formatAmount(actual)}</td>
                           <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(variance)}</td>
                           <td className="p-2 flex gap-2">
-                            <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
-                            <button onClick={() => remove.mutate(row.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
+                            <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground active:scale-90 transition-all"><Pencil className="w-5 h-5" /></button>
+                            <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive active:scale-90 transition-all"><Trash2 className="w-5 h-5" /></button>
                           </td>
                         </>
                       )}
@@ -98,6 +135,8 @@ const SalaryBudgetPage = () => {
           </div>
         </CardContent>
       </Card>
+
+      <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
     </div>
   );
 };

@@ -1,0 +1,120 @@
+import { useState, useRef, useEffect } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Bot, Send, Loader2, FileText, Sparkles } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useCurrency } from '@/contexts/CurrencyContext';
+
+interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface Props {
+  financialContext: string;
+}
+
+export default function BuddyAI({ financialContext }: Props) {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [generatingReport, setGeneratingReport] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { currency } = useCurrency();
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages]);
+
+  const sendMessage = async (text: string) => {
+    if (!text.trim() || loading) return;
+    const userMsg: Message = { role: 'user', content: text };
+    const allMessages = [...messages, userMsg];
+    setMessages(allMessages);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.functions.invoke('buddy-ai', {
+        body: { messages: allMessages, financialContext, currency: currency.code },
+      });
+      if (error) throw error;
+      setMessages(prev => [...prev, { role: 'assistant', content: data.reply }]);
+    } catch (err: any) {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t process that. Please try again.' }]);
+    }
+    setLoading(false);
+  };
+
+  const generateReport = async () => {
+    setGeneratingReport(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('buddy-ai', {
+        body: { messages: [], financialContext, currency: currency.code, generateReport: true },
+      });
+      if (error) throw error;
+      setMessages(prev => [...prev, { role: 'assistant', content: `📊 **Monthly Financial Report**\n\n${data.reply}` }]);
+    } catch {
+      setMessages(prev => [...prev, { role: 'assistant', content: 'Failed to generate report. Try again.' }]);
+    }
+    setGeneratingReport(false);
+  };
+
+  return (
+    <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center">
+              <Bot className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <span className="text-sm font-bold text-foreground">Buddy With AI</span>
+              <p className="text-[10px] text-muted-foreground">Your financial assistant</p>
+            </div>
+          </div>
+          <Button size="sm" variant="outline" onClick={generateReport} disabled={generatingReport} className="gap-1 text-xs h-7">
+            {generatingReport ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileText className="w-3 h-3" />}
+            Report
+          </Button>
+        </div>
+
+        <div ref={scrollRef} className="h-48 overflow-y-auto space-y-2 mb-3 scrollbar-thin">
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
+              <Sparkles className="w-6 h-6" />
+              <p className="text-xs text-center">Ask me about your spending, savings, or get a financial report!</p>
+              <div className="flex flex-wrap gap-1 justify-center">
+                {['How\'s my spending?', 'Tips to save more', 'Roast my spending'].map(q => (
+                  <button key={q} onClick={() => sendMessage(q)} className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors">{q}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((m, i) => (
+            <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs ${m.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'}`}>
+                <p className="whitespace-pre-wrap">{m.content}</p>
+              </div>
+            </div>
+          ))}
+          {loading && (
+            <div className="flex justify-start">
+              <div className="bg-muted rounded-2xl px-3 py-2">
+                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <form onSubmit={e => { e.preventDefault(); sendMessage(input); }} className="flex gap-2">
+          <Input value={input} onChange={e => setInput(e.target.value)} placeholder="Ask Buddy..." className="h-8 text-xs" disabled={loading} />
+          <Button type="submit" size="sm" disabled={loading || !input.trim()} className="h-8 w-8 p-0">
+            <Send className="w-3 h-3" />
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}

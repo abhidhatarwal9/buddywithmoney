@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { useSavings, SAVINGS_TYPES, type Savings } from '@/hooks/useSavings';
+import { useSavings, SAVINGS_TYPES, type Savings, useAllSavings } from '@/hooks/useSavings';
 import { useTransactions } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, TrendingDown, Zap } from 'lucide-react';
-import MonthYearSelector from '@/components/MonthYearSelector';
+import { Badge } from '@/components/ui/badge';
+import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap } from 'lucide-react';
+import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 
-// Map transaction categories to savings types
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'pf': 'PF', 'provident fund': 'PF', 'epf': 'PF',
   'sip': 'SIP', 'mutual fund': 'Mutual Funds', 'mutual funds': 'Mutual Funds',
@@ -20,30 +21,33 @@ const SAVINGS_CATEGORY_MAP: Record<string, string> = {
 };
 
 const SavingsPage = () => {
-  const [month, setMonth] = useState(new Date().getMonth() + 1);
-  const [year, setYear] = useState(new Date().getFullYear());
+  const { month, year, label } = useMonthYear();
   const { data: savings, isLoading, add, update, remove } = useSavings(month, year);
+  const { data: allSavings } = useAllSavings();
   const { data: transactions } = useTransactions(month, year);
   const { formatAmount, currency } = useCurrency();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Savings | null>(null);
-  const [form, setForm] = useState({ type: 'SIP', name: '', amount_invested: '', current_value: '', notes: '' });
+  const [form, setForm] = useState({ type: 'SIP', name: '', amount_invested: '', notes: '' });
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
-  const resetForm = () => { setForm({ type: 'SIP', name: '', amount_invested: '', current_value: '', notes: '' }); setEditing(null); };
+  const resetForm = () => { setForm({ type: 'SIP', name: '', amount_invested: '', notes: '' }); setEditing(null); };
   const openAdd = () => { resetForm(); setOpen(true); };
   const openEdit = (s: Savings) => {
     setEditing(s);
-    setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), current_value: String(s.current_value), notes: s.notes || '' });
+    setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), notes: s.notes || '' });
     setOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { type: form.type, name: form.name, month, year, amount_invested: Number(form.amount_invested), current_value: Number(form.current_value || 0), notes: form.notes || null };
+    const payload = { type: form.type, name: form.name, month, year, amount_invested: Number(form.amount_invested), current_value: 0, notes: form.notes || null };
     if (editing) { update.mutate({ ...payload, id: editing.id, sort_order: editing.sort_order }); }
     else { add.mutate(payload); }
     setOpen(false); resetForm();
   };
+
+  const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
 
   // Auto-detected savings from transactions
   const txSavings: { type: string; name: string; amount: number }[] = [];
@@ -52,86 +56,68 @@ const SavingsPage = () => {
     for (const t of transactions) {
       const key = t.category_name?.toLowerCase();
       const savingsType = SAVINGS_CATEGORY_MAP[key];
-      if (savingsType) {
-        grouped[savingsType] = (grouped[savingsType] || 0) + Number(t.amount);
-      }
+      if (savingsType) grouped[savingsType] = (grouped[savingsType] || 0) + Number(t.amount);
     }
     for (const [type, amount] of Object.entries(grouped)) {
       txSavings.push({ type, name: `Auto: ${type} from Transactions`, amount });
     }
   }
 
-  const totalInvested = (savings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0) + txSavings.reduce((s, r) => s + r.amount, 0);
-  const totalValue = savings?.reduce((s, r) => s + Number(r.current_value), 0) || 0;
-  const gainLoss = totalValue - (savings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0);
+  const thisMonthInvested = (savings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0) + txSavings.reduce((s, r) => s + r.amount, 0);
+  const totalAllTimeInvested = allSavings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Savings</h1>
-        <div className="flex items-center gap-2">
-          <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
-          <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-            <DialogTrigger asChild>
-              <Button size="sm" onClick={openAdd}><Plus className="w-4 h-4 mr-1" /> Add</Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-md">
-              <DialogHeader><DialogTitle>{editing ? 'Edit Savings' : 'Add Savings'}</DialogTitle></DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-3">
-                <div>
-                  <label className="text-sm font-medium text-foreground">Type</label>
-                  <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>{SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-foreground">Name</label>
-                  <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="e.g. HDFC SIP" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-sm font-medium text-foreground">Invested ({currency.symbol})</label>
-                    <Input type="number" value={form.amount_invested} onChange={e => setForm(f => ({ ...f, amount_invested: e.target.value }))} required min="0" />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-foreground">Current Value ({currency.symbol})</label>
-                    <Input type="number" value={form.current_value} onChange={e => setForm(f => ({ ...f, current_value: e.target.value }))} min="0" />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-foreground">Notes</label>
-                  <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-                </div>
-                <Button type="submit" className="w-full">{editing ? 'Update' : 'Add Savings'}</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+        <div>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Savings</h1>
+          <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
+        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
+          <DialogTrigger asChild>
+            <Button size="sm" onClick={openAdd}><Plus className="w-4 h-4 mr-1" /> Add</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>{editing ? 'Edit Savings' : 'Add Savings'}</DialogTitle></DialogHeader>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <div>
+                <label className="text-sm font-medium text-foreground">Type</label>
+                <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Name</label>
+                <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="e.g. HDFC SIP" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Amount Invested ({currency.symbol})</label>
+                <Input type="number" value={form.amount_invested} onChange={e => setForm(f => ({ ...f, amount_invested: e.target.value }))} required min="0" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Notes</label>
+                <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+              </div>
+              <Button type="submit" className="w-full">{editing ? 'Update' : 'Add Savings'}</Button>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20">
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 transition-all duration-300 hover:shadow-md active:scale-[0.98]">
           <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-xs text-muted-foreground">Invested</span></div>
-            <p className="text-sm font-bold text-teal-600">{formatAmount(totalInvested)}</p>
+            <div className="flex items-center gap-1 mb-1"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-xs text-muted-foreground">This Month</span></div>
+            <p className="text-sm font-bold text-teal-600">{formatAmount(thisMonthInvested)}</p>
           </CardContent>
         </Card>
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-blue-50/30 dark:to-blue-950/20">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-blue-50/30 dark:to-blue-950/20 transition-all duration-300 hover:shadow-md active:scale-[0.98]">
           <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1"><TrendingUp className="w-4 h-4 text-blue-500" /><span className="text-xs text-muted-foreground">Value</span></div>
-            <p className="text-sm font-bold text-blue-600">{formatAmount(totalValue)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-emerald-50/30 dark:to-emerald-950/20">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1">
-              {gainLoss >= 0 ? <TrendingUp className="w-4 h-4 text-emerald-500" /> : <TrendingDown className="w-4 h-4 text-destructive" />}
-              <span className="text-xs text-muted-foreground">Gain/Loss</span>
-            </div>
-            <p className={`text-sm font-bold ${gainLoss >= 0 ? 'text-emerald-600' : 'text-destructive'}`}>{formatAmount(gainLoss)}</p>
+            <div className="flex items-center gap-1 mb-1"><TrendingUp className="w-4 h-4 text-blue-500" /><span className="text-xs text-muted-foreground">Total (All Time)</span></div>
+            <p className="text-sm font-bold text-blue-600">{formatAmount(totalAllTimeInvested)}</p>
           </CardContent>
         </Card>
       </div>
@@ -161,22 +147,17 @@ const SavingsPage = () => {
           ) : (
             <div className="divide-y divide-border">
               {savings.map(s => (
-                <div key={s.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-colors">
+                <div key={s.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-all duration-200">
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground truncate">{s.name}</p>
                     <p className="text-xs text-muted-foreground">{s.type}{s.notes ? ` · ${s.notes}` : ''}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-foreground text-sm">{formatAmount(Number(s.amount_invested))}</p>
-                    {Number(s.current_value) > 0 && (
-                      <p className={`text-xs ${Number(s.current_value) >= Number(s.amount_invested) ? 'text-emerald-500' : 'text-destructive'}`}>
-                        → {formatAmount(Number(s.current_value))}
-                      </p>
-                    )}
                   </div>
                   <div className="flex gap-2 shrink-0">
-                    <button onClick={() => openEdit(s)} className="text-muted-foreground hover:text-foreground"><Pencil className="w-5 h-5" /></button>
-                    <button onClick={() => remove.mutate(s.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="w-5 h-5" /></button>
+                    <button onClick={() => openEdit(s)} className="text-muted-foreground hover:text-foreground active:scale-90 transition-all"><Pencil className="w-5 h-5" /></button>
+                    <button onClick={() => setDeleteId(s.id)} className="text-muted-foreground hover:text-destructive active:scale-90 transition-all"><Trash2 className="w-5 h-5" /></button>
                   </div>
                 </div>
               ))}
@@ -184,6 +165,8 @@ const SavingsPage = () => {
           )}
         </CardContent>
       </Card>
+
+      <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
     </div>
   );
 };
