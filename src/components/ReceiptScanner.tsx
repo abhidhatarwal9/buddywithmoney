@@ -1,25 +1,21 @@
 import { useState, useRef } from 'react';
-import { Camera, Upload, Loader2, X } from 'lucide-react';
+import { Camera, Upload, Loader2, X, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { toast } from 'sonner';
 import type { SalaryBudget } from '@/hooks/useBudgetData';
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
+interface LineItem { name: string; quantity?: number; price: number; }
 interface ExtractedData {
-  merchant_name: string;
-  date?: string;
-  total_amount: number;
-  discount_amount?: number;
-  tax_amount?: number;
-  payment_method?: string;
-  category?: string;
-  line_items?: { name: string; quantity?: number; price: number }[];
+  merchant_name: string; date?: string; total_amount: number; discount_amount?: number;
+  tax_amount?: number; payment_method?: string; category?: string; line_items?: LineItem[];
 }
 
 interface Props {
@@ -27,32 +23,29 @@ interface Props {
   onOpenChange: (v: boolean) => void;
   categories: SalaryBudget[];
   onSave: (data: {
-    category_id: string | null;
-    category_name: string;
-    date: string;
-    amount: number;
-    payment_method: string;
-    notes: string | null;
-    receipt_image_url: string | null;
+    category_id: string | null; category_name: string; date: string;
+    amount: number; payment_method: string; notes: string | null; receipt_image_url: string | null;
   }) => void;
 }
 
 export default function ReceiptScanner({ open, onOpenChange, categories, onSave }: Props) {
   const { user } = useAuth();
+  const { currency } = useCurrency();
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<'pick' | 'scanning' | 'confirm'>('pick');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [extracted, setExtracted] = useState<ExtractedData | null>(null);
+  const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [form, setForm] = useState({
     category_id: '', category_name: '', date: '', amount: '', discount: '0',
-    payment_method: 'Cash', notes: '',
+    payment_method: 'Cash', notes: '', tx_currency: '',
   });
 
   const reset = () => {
-    setStep('pick'); setImagePreview(null); setImageFile(null); setExtracted(null);
-    setForm({ category_id: '', category_name: '', date: '', amount: '', discount: '0', payment_method: 'Cash', notes: '' });
+    setStep('pick'); setImagePreview(null); setImageFile(null); setExtracted(null); setLineItems([]);
+    setForm({ category_id: '', category_name: '', date: '', amount: '', discount: '0', payment_method: 'Cash', notes: '', tx_currency: '' });
   };
 
   const handleFile = async (file: File) => {
@@ -69,16 +62,15 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
       });
       if (error) throw error;
       setExtracted(data);
+      setLineItems(data.line_items || []);
 
       const matchedCat = categories.find(c => c.source.toLowerCase() === (data.category || '').toLowerCase());
       setForm({
-        category_id: matchedCat?.id || '',
-        category_name: matchedCat?.source || data.category || '',
-        date: data.date || new Date().toISOString().split('T')[0],
-        amount: String(data.total_amount || 0),
+        category_id: matchedCat?.id || '', category_name: matchedCat?.source || data.category || '',
+        date: data.date || new Date().toISOString().split('T')[0], amount: String(data.total_amount || 0),
         discount: String(data.discount_amount || 0),
         payment_method: PAYMENT_METHODS.includes(data.payment_method) ? data.payment_method : 'Cash',
-        notes: data.merchant_name || '',
+        notes: data.merchant_name || '', tx_currency: currency.code,
       });
       setStep('confirm');
     } catch (err: any) {
@@ -90,13 +82,26 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
   const fileToBase64 = (file: File): Promise<string> =>
     new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        resolve(result.split(',')[1]);
-      };
+      reader.onload = () => resolve((reader.result as string).split(',')[1]);
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
+
+  const removeLineItem = (index: number) => {
+    const newItems = lineItems.filter((_, i) => i !== index);
+    setLineItems(newItems);
+    const newTotal = newItems.reduce((s, item) => s + item.price, 0);
+    setForm(f => ({ ...f, amount: String(newTotal) }));
+  };
+
+  const updateLineItem = (index: number, field: keyof LineItem, value: string) => {
+    const updated = [...lineItems];
+    if (field === 'price') updated[index] = { ...updated[index], price: Number(value) };
+    else if (field === 'name') updated[index] = { ...updated[index], name: value };
+    setLineItems(updated);
+    const newTotal = updated.reduce((s, item) => s + item.price, 0);
+    setForm(f => ({ ...f, amount: String(newTotal) }));
+  };
 
   const handleConfirm = async () => {
     let receiptUrl: string | null = null;
@@ -111,16 +116,11 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
 
     const finalAmount = Number(form.amount) - Number(form.discount || 0);
     onSave({
-      category_id: form.category_id || null,
-      category_name: form.category_name,
-      date: form.date,
-      amount: finalAmount,
-      payment_method: form.payment_method,
-      notes: form.notes || null,
-      receipt_image_url: receiptUrl,
+      category_id: form.category_id || null, category_name: form.category_name,
+      date: form.date, amount: Number(finalAmount.toFixed(3)),
+      payment_method: form.payment_method, notes: form.notes || null, receipt_image_url: receiptUrl,
     });
-    onOpenChange(false);
-    reset();
+    onOpenChange(false); reset();
     toast.success('Transaction added from receipt!');
   };
 
@@ -129,20 +129,22 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
     setForm(f => ({ ...f, category_id: catId, category_name: cat?.source || '' }));
   };
 
+  const txCurrencyInfo = CURRENCIES.find(c => c.code === (form.tx_currency || currency.code)) || currency;
+
   return (
     <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader><DialogTitle>📷 Scan Receipt</DialogTitle></DialogHeader>
 
         {step === 'pick' && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Choose how to capture your receipt:</p>
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" className="h-24 flex-col gap-2" onClick={() => cameraRef.current?.click()}>
+              <Button variant="outline" className="h-24 flex-col gap-2 transition-all active:scale-95" onClick={() => cameraRef.current?.click()}>
                 <Camera className="w-6 h-6 text-primary" />
                 <span className="text-xs">Take Photo</span>
               </Button>
-              <Button variant="outline" className="h-24 flex-col gap-2" onClick={() => fileRef.current?.click()}>
+              <Button variant="outline" className="h-24 flex-col gap-2 transition-all active:scale-95" onClick={() => fileRef.current?.click()}>
                 <Upload className="w-6 h-6 text-primary" />
                 <span className="text-xs">Upload Image</span>
               </Button>
@@ -171,14 +173,24 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
                 <img src={imagePreview} alt="Receipt" className="w-24 h-auto rounded-lg border" />
               </div>
             )}
-            {extracted?.line_items && extracted.line_items.length > 0 && (
-              <div className="bg-muted/50 rounded-lg p-2 text-xs space-y-1 max-h-28 overflow-y-auto">
-                <p className="font-semibold text-foreground">Items:</p>
-                {extracted.line_items.map((item, i) => (
-                  <p key={i} className="text-muted-foreground">{item.name} — ₹{item.price}</p>
+
+            {/* Line Items - Editable */}
+            {lineItems.length > 0 && (
+              <div className="bg-muted/50 rounded-lg p-2 text-xs space-y-1 max-h-40 overflow-y-auto">
+                <p className="font-semibold text-foreground mb-1">Items:</p>
+                {lineItems.map((item, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input value={item.name} onChange={e => updateLineItem(i, 'name', e.target.value)} className="h-6 text-xs flex-1" />
+                    <Input type="number" value={item.price} onChange={e => updateLineItem(i, 'price', e.target.value)} className="h-6 text-xs w-20 text-right" />
+                    <span className="text-[10px] text-muted-foreground">{txCurrencyInfo.symbol}</span>
+                    <button type="button" onClick={() => removeLineItem(i)} className="text-destructive hover:text-destructive/80 active:scale-90 transition-all">
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
                 ))}
               </div>
             )}
+
             <div>
               <label className="text-sm font-medium text-foreground">Category</label>
               <Select value={form.category_id} onValueChange={handleCategoryChange}>
@@ -189,19 +201,21 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
                 <p className="text-xs text-primary mt-1">AI suggests: "{extracted.category}"</p>
               )}
             </div>
+
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-sm font-medium text-foreground">Date</label>
                 <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required />
               </div>
               <div>
-                <label className="text-sm font-medium text-foreground">Amount (₹)</label>
-                <Input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required min="0" />
+                <label className="text-sm font-medium text-foreground">Amount ({txCurrencyInfo.symbol})</label>
+                <Input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required min="0" step="0.001" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="grid grid-cols-3 gap-2">
               <div>
-                <label className="text-sm font-medium text-foreground">Discount (₹)</label>
+                <label className="text-sm font-medium text-foreground">Discount ({txCurrencyInfo.symbol})</label>
                 <Input type="number" value={form.discount} onChange={e => setForm(f => ({ ...f, discount: e.target.value }))} min="0" />
               </div>
               <div>
@@ -211,13 +225,22 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
                   <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
+              <div>
+                <label className="text-sm font-medium text-foreground">Currency</label>
+                <Select value={form.tx_currency || currency.code} onValueChange={v => setForm(f => ({ ...f, tx_currency: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
             </div>
+
             <div>
               <label className="text-sm font-medium text-foreground">Notes</label>
               <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
+
             <p className="text-xs text-muted-foreground">
-              Final: ₹{(Number(form.amount) - Number(form.discount || 0)).toLocaleString('en-IN')}
+              Final: {txCurrencyInfo.symbol}{(Number(form.amount) - Number(form.discount || 0)).toLocaleString('en-IN', { maximumFractionDigits: 3 })}
             </p>
             <Button type="submit" className="w-full">Confirm & Save</Button>
           </form>
