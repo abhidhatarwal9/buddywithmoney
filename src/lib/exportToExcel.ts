@@ -11,10 +11,7 @@ export function exportAllToExcel(
   const wb = XLSX.utils.book_new();
 
   const budgetData = budget.map(r => ({
-    Source: r.source,
-    Planned: Number(r.planned),
-    Actual: actualMap[r.source] || 0,
-    Variance: Number(r.planned) - (actualMap[r.source] || 0),
+    Source: r.source, Planned: Number(r.planned), Actual: actualMap[r.source] || 0, Variance: Number(r.planned) - (actualMap[r.source] || 0),
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(budgetData), 'Budget');
 
@@ -25,13 +22,64 @@ export function exportAllToExcel(
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(outgoingData), 'Outgoing');
 
   const txData = transactions.map(t => ({
-    Date: t.date,
-    Category: t.category_name,
-    Amount: Number(t.amount),
-    'Payment Method': t.payment_method,
-    Notes: t.notes || '',
+    Date: t.date, Category: t.category_name, Amount: Number(t.amount), 'Payment Method': t.payment_method, Notes: t.notes || '',
   }));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(txData), 'Transactions');
 
-  XLSX.writeFile(wb, 'SmartBudget_Export.xlsx');
+  XLSX.writeFile(wb, 'BuddyWithMoney_Export.xlsx');
+}
+
+export function exportAllToPDF(
+  budget: SalaryBudget[],
+  incoming: IncomingRow[],
+  outgoing: OutgoingRow[],
+  transactions: Transaction[],
+  actualMap: Record<string, number>,
+) {
+  // Generate a simple text-based PDF-like report using a printable HTML page
+  const totalIncoming = incoming.reduce((s, r) => s + Number(r.amount), 0);
+  const totalOutgoing = outgoing.reduce((s, r) => s + Number(r.amount), 0);
+  const totalPlanned = budget.reduce((s, r) => s + Number(r.planned), 0);
+  const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
+
+  const html = `
+    <html><head><title>Buddy with Money - Report</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 40px; color: #333; }
+      h1 { color: #3b82f6; } h2 { color: #555; margin-top: 24px; }
+      table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+      th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+      th { background: #f5f5f5; } .total { font-weight: bold; background: #f0f8ff; }
+      .summary { display: flex; gap: 20px; flex-wrap: wrap; margin: 16px 0; }
+      .summary-card { padding: 16px; background: #f8f9fa; border-radius: 8px; min-width: 150px; }
+    </style></head><body>
+    <h1>💰 Buddy with Money - Financial Report</h1>
+    <div class="summary">
+      <div class="summary-card"><strong>Total Income</strong><br>₹${totalIncoming.toLocaleString()}</div>
+      <div class="summary-card"><strong>Total Outgoing</strong><br>₹${totalOutgoing.toLocaleString()}</div>
+      <div class="summary-card"><strong>Remaining</strong><br>₹${(totalIncoming - totalOutgoing).toLocaleString()}</div>
+      <div class="summary-card"><strong>Total Planned</strong><br>₹${totalPlanned.toLocaleString()}</div>
+      <div class="summary-card"><strong>Total Spent</strong><br>₹${totalActual.toLocaleString()}</div>
+    </div>
+    <h2>Budget</h2><table><tr><th>Source</th><th>Planned</th><th>Actual</th><th>Variance</th></tr>
+    ${budget.map(r => `<tr><td>${r.source}</td><td>₹${Number(r.planned).toLocaleString()}</td><td>₹${(actualMap[r.source] || 0).toLocaleString()}</td><td>₹${(Number(r.planned) - (actualMap[r.source] || 0)).toLocaleString()}</td></tr>`).join('')}
+    </table>
+    <h2>Incoming</h2><table><tr><th>Source</th><th>Amount</th></tr>
+    ${incoming.map(r => `<tr><td>${r.source}</td><td>₹${Number(r.amount).toLocaleString()}</td></tr>`).join('')}
+    </table>
+    <h2>Outgoing</h2><table><tr><th>Category</th><th>Amount</th></tr>
+    ${outgoing.map(r => `<tr><td>${r.category}</td><td>₹${Number(r.amount).toLocaleString()}</td></tr>`).join('')}
+    </table>
+    <h2>Transactions</h2><table><tr><th>Date</th><th>Category</th><th>Amount</th><th>Method</th><th>Notes</th></tr>
+    ${transactions.map(t => `<tr><td>${t.date}</td><td>${t.category_name}</td><td>₹${Number(t.amount).toLocaleString()}</td><td>${t.payment_method}</td><td>${t.notes || ''}</td></tr>`).join('')}
+    </table>
+    <p style="margin-top:40px;color:#999;text-align:center;">Made by Abhishek Dhatarwal for Buddies</p>
+    </body></html>`;
+  
+  const printWindow = window.open('', '_blank');
+  if (printWindow) {
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.print();
+  }
 }

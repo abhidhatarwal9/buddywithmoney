@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
+import { MonthYearProvider } from "@/contexts/MonthYearContext";
 import AppLayout from "@/components/AppLayout";
 import Auth from "@/pages/Auth";
 import Dashboard from "@/pages/Dashboard";
@@ -13,6 +14,7 @@ import IncomingPage from "@/pages/Incoming";
 import TransactionsPage from "@/pages/Transactions";
 import OutgoingPage from "@/pages/Outgoing";
 import SavingsPage from "@/pages/Savings";
+import ProfilePage from "@/pages/Profile";
 import Founder from "@/pages/Founder";
 import NotFound from "./pages/NotFound.tsx";
 
@@ -28,25 +30,28 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <CurrencyProvider>
-      <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AuthProvider>
-            <Routes>
-              <Route path="/auth" element={<Auth />} />
-              <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-              <Route path="/budget" element={<ProtectedRoute><SalaryBudgetPage /></ProtectedRoute>} />
-              <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
-              <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
-              <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
-              <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
-              <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </AuthProvider>
-        </BrowserRouter>
-      </TooltipProvider>
+      <MonthYearProvider>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <AuthProvider>
+              <Routes>
+                <Route path="/auth" element={<Auth />} />
+                <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                <Route path="/budget" element={<ProtectedRoute><SalaryBudgetPage /></ProtectedRoute>} />
+                <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
+                <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
+                <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
+                <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+                <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </AuthProvider>
+          </BrowserRouter>
+        </TooltipProvider>
+      </MonthYearProvider>
     </CurrencyProvider>
   </QueryClientProvider>
 );
