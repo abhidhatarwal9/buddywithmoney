@@ -12,10 +12,10 @@ const ProfilePage = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
+    username: '',
     display_name: '',
     date_of_birth: '',
     phone: '',
-    address: '',
     monthly_salary: '',
     avatar_url: '',
   });
@@ -26,10 +26,10 @@ const ProfilePage = () => {
       const { data } = await supabase.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
       if (data) {
         setForm({
+          username: data.username || '',
           display_name: data.display_name || '',
           date_of_birth: data.date_of_birth || '',
           phone: data.phone || '',
-          address: data.address || '',
           monthly_salary: String(data.monthly_salary || ''),
           avatar_url: data.avatar_url || '',
         });
@@ -42,18 +42,34 @@ const ProfilePage = () => {
   const handleSave = async () => {
     if (!user) return;
     setSaving(true);
+
+    // Check username uniqueness
+    if (form.username) {
+      const { data: existing } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('username', form.username)
+        .neq('user_id', user.id)
+        .maybeSingle();
+      if (existing) {
+        toast.error('Username already taken. Please choose another.');
+        setSaving(false);
+        return;
+      }
+    }
+
     const payload = {
       user_id: user.id,
+      username: form.username || null,
       display_name: form.display_name || null,
       date_of_birth: form.date_of_birth || null,
       phone: form.phone || null,
-      address: form.address || null,
       monthly_salary: Number(form.monthly_salary) || 0,
       avatar_url: form.avatar_url || null,
     };
 
-    const { data: existing } = await supabase.from('profiles').select('id').eq('user_id', user.id).maybeSingle();
-    if (existing) {
+    const { data: existingProfile } = await supabase.from('profiles').select('id').eq('user_id', user.id).maybeSingle();
+    if (existingProfile) {
       await supabase.from('profiles').update(payload).eq('user_id', user.id);
     } else {
       await supabase.from('profiles').insert(payload);
@@ -101,6 +117,12 @@ const ProfilePage = () => {
           </div>
 
           <div>
+            <label className="text-sm font-medium text-foreground">Username</label>
+            <Input value={form.username} onChange={e => setForm(f => ({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, '') }))} placeholder="unique_username" />
+            <p className="text-[10px] text-muted-foreground mt-0.5">Only lowercase letters, numbers, dots & underscores</p>
+          </div>
+
+          <div>
             <label className="text-sm font-medium text-foreground">Full Name</label>
             <Input value={form.display_name} onChange={e => setForm(f => ({ ...f, display_name: e.target.value }))} placeholder="Your name" />
           </div>
@@ -119,11 +141,6 @@ const ProfilePage = () => {
           <div>
             <label className="text-sm font-medium text-foreground">Phone Number</label>
             <Input value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+91 98765 43210" />
-          </div>
-
-          <div>
-            <label className="text-sm font-medium text-foreground">Address</label>
-            <Input value={form.address} onChange={e => setForm(f => ({ ...f, address: e.target.value }))} placeholder="Your address" />
           </div>
 
           <div>

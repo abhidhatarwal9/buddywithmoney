@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap } from 'lucide-react';
+import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
@@ -19,6 +19,8 @@ const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'fd': 'FD', 'fixed deposit': 'FD',
   'crypto': 'Crypto', 'bitcoin': 'Crypto',
 };
+
+const ALL_SAVINGS_TYPES = [...SAVINGS_TYPES, 'Emergency Fund'];
 
 const SavingsPage = () => {
   const { month, year, label } = useMonthYear();
@@ -63,8 +65,14 @@ const SavingsPage = () => {
     }
   }
 
-  const thisMonthInvested = (savings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0) + txSavings.reduce((s, r) => s + r.amount, 0);
-  const totalAllTimeInvested = allSavings?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+  // Separate emergency fund from regular savings
+  const regularSavings = savings?.filter(s => s.type !== 'Emergency Fund') || [];
+  const emergencyFundEntries = savings?.filter(s => s.type === 'Emergency Fund') || [];
+  const thisMonthEmergency = emergencyFundEntries.reduce((s, r) => s + Number(r.amount_invested), 0);
+  const totalEmergencyAllTime = allSavings?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+
+  const thisMonthInvested = (regularSavings.reduce((s, r) => s + Number(r.amount_invested), 0)) + txSavings.reduce((s, r) => s + r.amount, 0);
+  const totalAllTimeInvested = allSavings?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -86,7 +94,7 @@ const SavingsPage = () => {
                 <label className="text-sm font-medium text-foreground">Type</label>
                 <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                  <SelectContent>{ALL_SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
@@ -122,6 +130,29 @@ const SavingsPage = () => {
         </Card>
       </div>
 
+      {/* Emergency Fund Card */}
+      <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Shield className="w-4 h-4 text-indigo-500" />
+            <span className="text-sm font-semibold text-foreground">Emergency Fund</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[10px] text-muted-foreground">This Month</p>
+              <p className="text-sm font-bold text-indigo-500">{formatAmount(thisMonthEmergency)}</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-muted-foreground">Total (All Time)</p>
+              <p className="text-sm font-bold text-indigo-600">{formatAmount(totalEmergencyAllTime)}</p>
+            </div>
+          </div>
+          {emergencyFundEntries.length === 0 && (
+            <p className="text-[10px] text-muted-foreground mt-2">Add an entry with type "Emergency Fund" to track your emergency savings.</p>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Auto-detected from transactions */}
       {txSavings.length > 0 && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/10">
@@ -143,7 +174,7 @@ const SavingsPage = () => {
       <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-teal-50/20 dark:to-teal-950/10">
         <CardContent className="p-0">
           {(!savings || savings.length === 0) ? (
-            <p className="p-6 text-center text-muted-foreground">No manual savings entries yet. Add one to get started!</p>
+            <p className="p-6 text-center text-muted-foreground">No savings entries yet. Add one to get started!</p>
           ) : (
             <div className="divide-y divide-border">
               {savings.map(s => (

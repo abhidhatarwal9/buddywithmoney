@@ -15,6 +15,18 @@ interface Props {
   financialContext: string;
 }
 
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/#{1,6}\s/g, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/"/g, '')
+    .replace(/^[-*]\s/gm, '• ')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
 export default function BuddyAI({ financialContext }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -40,8 +52,8 @@ export default function BuddyAI({ financialContext }: Props) {
         body: { messages: allMessages, financialContext, currency: currency.code },
       });
       if (error) throw error;
-      setMessages(prev => [...prev, { role: 'assistant', content: data.reply }]);
-    } catch (err: any) {
+      setMessages(prev => [...prev, { role: 'assistant', content: stripMarkdown(data.reply) }]);
+    } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t process that. Please try again.' }]);
     }
     setLoading(false);
@@ -54,7 +66,7 @@ export default function BuddyAI({ financialContext }: Props) {
         body: { messages: [], financialContext, currency: currency.code, generateReport: true },
       });
       if (error) throw error;
-      setMessages(prev => [...prev, { role: 'assistant', content: `📊 **Monthly Financial Report**\n\n${data.reply}` }]);
+      setMessages(prev => [...prev, { role: 'assistant', content: stripMarkdown(`📊 Monthly Financial Report\n\n${data.reply}`) }]);
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Failed to generate report. Try again.' }]);
     }
