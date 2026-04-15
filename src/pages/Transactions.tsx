@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTransactions, useSalaryBudget, type Transaction } from '@/hooks/useBudgetData';
+import { useTransactions, useSalaryBudget, useOutgoing, type Transaction } from '@/hooks/useBudgetData';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,6 +19,7 @@ const TransactionsPage = () => {
   const { month, year, label } = useMonthYear();
   const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
   const { data: categories } = useSalaryBudget(month, year);
+  const { data: outgoingRows } = useOutgoing(month, year);
   const { formatAmount, currency } = useCurrency();
   const [open, setOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
@@ -26,10 +27,16 @@ const TransactionsPage = () => {
   const [form, setForm] = useState({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '', tx_currency: '' });
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMethod, setFilterMethod] = useState('all');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [receiptView, setReceiptView] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
+
+  // Build payment methods from outgoing categories + defaults
+  const outgoingPaymentMethods = outgoingRows?.map(r => r.category) || [];
+  const allPaymentMethods = [...new Set([...PAYMENT_METHODS, ...outgoingPaymentMethods])];
 
   const resetForm = () => { setForm({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '', tx_currency: '' }); setEditingTx(null); };
   const openAdd = () => { resetForm(); setOpen(true); };
@@ -42,6 +49,7 @@ const TransactionsPage = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const payload = { category_id: form.category_id || null, category_name: form.category_name, date: form.date, amount: Number(Number(form.amount).toFixed(3)), payment_method: form.payment_method, notes: form.notes || null };
+
     if (editingTx) { update.mutate({ ...payload, id: editingTx.id }); } else { add.mutate(payload); }
     setOpen(false); resetForm();
   };
@@ -57,6 +65,8 @@ const TransactionsPage = () => {
   let filtered = transactions || [];
   if (filterCategory !== 'all') filtered = filtered.filter(t => t.category_name === filterCategory);
   if (filterMethod !== 'all') filtered = filtered.filter(t => t.payment_method === filterMethod);
+  if (filterDateFrom) filtered = filtered.filter(t => t.date >= filterDateFrom);
+  if (filterDateTo) filtered = filtered.filter(t => t.date <= filterDateTo);
 
   const total = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const txCurrencySymbol = form.tx_currency ? CURRENCIES.find(c => c.code === form.tx_currency)?.symbol || currency.symbol : currency.symbol;
@@ -89,27 +99,44 @@ const TransactionsPage = () => {
 
       {showFilters && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-50/20 dark:to-violet-950/10">
-          <CardContent className="p-3 grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-xs text-muted-foreground">Category</label>
-              <Select value={filterCategory} onValueChange={setFilterCategory}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {categories?.map(c => <SelectItem key={c.id} value={c.source}>{c.source}</SelectItem>)}
-                </SelectContent>
-              </Select>
+          <CardContent className="p-3 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs text-muted-foreground">Category</label>
+                <Select value={filterCategory} onValueChange={setFilterCategory}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    {categories?.map(c => <SelectItem key={c.id} value={c.source}>{c.source}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground">Method</label>
+                <Select value={filterMethod} onValueChange={setFilterMethod}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    {allPaymentMethods.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground">Method</label>
-              <Select value={filterMethod} onValueChange={setFilterMethod}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  {PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs text-muted-foreground">Date From</label>
+                <Input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className="h-8 text-xs" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground">Date To</label>
+                <Input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className="h-8 text-xs" />
+              </div>
             </div>
+            {(filterCategory !== 'all' || filterMethod !== 'all' || filterDateFrom || filterDateTo) && (
+              <Button variant="ghost" size="sm" className="text-xs w-full" onClick={() => { setFilterCategory('all'); setFilterMethod('all'); setFilterDateFrom(''); setFilterDateTo(''); }}>
+                Clear Filters
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
@@ -178,7 +205,7 @@ const TransactionsPage = () => {
             <div><label className="text-sm font-medium text-foreground">Payment Method</label>
               <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                <SelectContent>{allPaymentMethods.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div><label className="text-sm font-medium text-foreground">Notes (optional)</label>

@@ -61,7 +61,7 @@ const SalaryBudgetPage = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">Salary Budget</h1>
+          <h1 className="text-2xl font-bold bg-gradient-to-r from-primary to-blue-400 bg-clip-text text-transparent">Monthly Budget</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
         <div className="flex items-center gap-2">
@@ -83,7 +83,7 @@ const SalaryBudgetPage = () => {
                 <tr className="border-b border-border bg-primary/5">
                   <th className="text-left p-3 font-medium text-muted-foreground">Source</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Planned</th>
-                  <th className="text-right p-3 font-medium text-muted-foreground">Actual</th>
+                  <th className="text-right p-3 font-medium text-muted-foreground">Spent</th>
                   <th className="text-right p-3 font-medium text-muted-foreground">Variance</th>
                   <th className="p-3 w-24"></th>
                 </tr>

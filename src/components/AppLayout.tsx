@@ -20,7 +20,7 @@ const tabs = [
 ];
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
-  const { signOut, user } = useAuth();
+  const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { month, year } = useMonthYear();
@@ -77,10 +77,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem className="gap-2" onClick={() => navigate('/profile')}>
                 <User className="w-4 h-4" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium">Profile</span>
-                  <span className="text-xs text-muted-foreground truncate max-w-[140px]">{user?.email}</span>
-                </div>
+                <span className="text-sm font-medium">Profile</span>
               </DropdownMenuItem>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger className="gap-2">
@@ -123,7 +120,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       {/* iPhone-style bubble navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-30">
         <div className="bg-card/80 backdrop-blur-xl border-t border-border/50">
-          <div className="flex justify-around max-w-lg mx-auto py-1">
+          <div className="grid grid-cols-6 max-w-lg mx-auto py-1">
             {tabs.map(({ path, label, icon: Icon, bigger }) => {
               const active = location.pathname === path;
               return (
@@ -131,7 +128,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   key={path}
                   onClick={() => navigate(path)}
                   className={cn(
-                    'flex flex-col items-center gap-0.5 py-2 px-3 text-xs transition-all duration-300 ease-out relative',
+                    'flex flex-col items-center justify-center gap-0.5 py-2 text-xs transition-all duration-300 ease-out relative',
                     active ? 'text-primary scale-110' : 'text-muted-foreground hover:text-foreground active:scale-95'
                   )}
                 >

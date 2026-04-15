@@ -13,6 +13,12 @@ const Founder = () => (
       >
         for Buddies
       </p>
+      <p
+        className="text-base sm:text-lg italic text-muted-foreground/70"
+        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+      >
+        Made by Civil Engineer
+      </p>
     </div>
   </div>
 );
