@@ -58,7 +58,7 @@ export function exportAllToPDF(
       <div class="summary-card"><strong>Total Income</strong><br>₹${totalIncoming.toLocaleString()}</div>
       <div class="summary-card"><strong>Total Outgoing</strong><br>₹${totalOutgoing.toLocaleString()}</div>
       <div class="summary-card"><strong>Remaining</strong><br>₹${(totalIncoming - totalOutgoing).toLocaleString()}</div>
-      <div class="summary-card"><strong>Total Planned</strong><br>₹${totalPlanned.toLocaleString()}</div>
+      <div class="summary-card"><strong><div class="summary-card"><strong>Total Budget</strong><br>₹${totalPlanned.toLocaleString()}</div></strong><br>₹${totalPlanned.toLocaleString()}</div>
       <div class="summary-card"><strong>Total Spent</strong><br>₹${totalActual.toLocaleString()}</div>
     </div>
     <h2>Budget</h2><table><tr><th>Source</th><th>Planned</th><th>Actual</th><th>Variance</th></tr>
