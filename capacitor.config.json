@@ -1,0 +1,9 @@
+{
+  "appId": "app.lovable.buddywithmoney",
+  "appName": "buddywithmoney",
+  "webDir": "dist",
+  "server": {
+    "url": "https://736041fa-02e4-424e-9f7d-bae8de247c8d.lovableproject.com?forceHideBadge=true",
+    "cleartext": true
+  }
+}
