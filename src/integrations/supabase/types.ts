@@ -95,6 +95,7 @@ export type Database = {
           id: string
           monthly_salary: number | null
           phone: string | null
+          salary_date: number | null
           updated_at: string
           user_id: string
           username: string | null
@@ -107,6 +108,7 @@ export type Database = {
           id?: string
           monthly_salary?: number | null
           phone?: string | null
+          salary_date?: number | null
           updated_at?: string
           user_id: string
           username?: string | null
@@ -119,6 +121,7 @@ export type Database = {
           id?: string
           monthly_salary?: number | null
           phone?: string | null
+          salary_date?: number | null
           updated_at?: string
           user_id?: string
           username?: string | null
