@@ -18,6 +18,7 @@ const ProfilePage = () => {
     phone: '',
     monthly_salary: '',
     avatar_url: '',
+    salary_date: '',
   });
 
   useEffect(() => {
@@ -32,6 +33,7 @@ const ProfilePage = () => {
           phone: data.phone || '',
           monthly_salary: String(data.monthly_salary || ''),
           avatar_url: data.avatar_url || '',
+          salary_date: String((data as any).salary_date || ''),
         });
       }
       setLoading(false);
@@ -43,7 +45,6 @@ const ProfilePage = () => {
     if (!user) return;
     setSaving(true);
 
-    // Check username uniqueness
     if (form.username) {
       const { data: existing } = await supabase
         .from('profiles')
@@ -58,7 +59,7 @@ const ProfilePage = () => {
       }
     }
 
-    const payload = {
+    const payload: any = {
       user_id: user.id,
       username: form.username || null,
       display_name: form.display_name || null,
@@ -66,6 +67,7 @@ const ProfilePage = () => {
       phone: form.phone || null,
       monthly_salary: Number(form.monthly_salary) || 0,
       avatar_url: form.avatar_url || null,
+      salary_date: form.salary_date ? Number(form.salary_date) : null,
     };
 
     const { data: existingProfile } = await supabase.from('profiles').select('id').eq('user_id', user.id).maybeSingle();
@@ -98,7 +100,6 @@ const ProfilePage = () => {
 
       <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-blue-50/30 dark:to-blue-950/10">
         <CardContent className="p-4 space-y-4">
-          {/* Avatar */}
           <div className="flex flex-col items-center gap-2">
             <div className="relative">
               {form.avatar_url ? (
@@ -148,7 +149,13 @@ const ProfilePage = () => {
             <Input type="number" value={form.monthly_salary} onChange={e => setForm(f => ({ ...f, monthly_salary: e.target.value }))} placeholder="0" />
           </div>
 
-          <Button onClick={handleSave} disabled={saving} className="w-full gap-2">
+          <div>
+            <label className="text-sm font-medium text-foreground">Salary Date (Day of Month)</label>
+            <Input type="number" min="1" max="31" value={form.salary_date} onChange={e => setForm(f => ({ ...f, salary_date: e.target.value }))} placeholder="e.g. 1, 15, 25" />
+            <p className="text-[10px] text-muted-foreground mt-0.5">This will be used as your budget cycle start date</p>
+          </div>
+
+          <Button onClick={handleSave} disabled={saving} className="w-full gap-2 bg-gradient-to-r from-primary to-blue-500 hover:from-primary/90 hover:to-blue-500/90 transition-all duration-300 active:scale-95">
             <Save className="w-4 h-4" />
             {saving ? 'Saving...' : 'Save Profile'}
           </Button>

@@ -12,6 +12,9 @@ import { Plus, Trash2, Pencil, Filter, Camera, Receipt } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 import TransactionDetailDialog from '@/components/TransactionDetailDialog';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
 
 const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
@@ -21,6 +24,8 @@ const TransactionsPage = () => {
   const { data: categories } = useSalaryBudget(month, year);
   const { data: outgoingRows } = useOutgoing(month, year);
   const { formatAmount, currency } = useCurrency();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -34,7 +39,6 @@ const TransactionsPage = () => {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
 
-  // Build payment methods from outgoing categories + defaults
   const outgoingPaymentMethods = outgoingRows?.map(r => r.category) || [];
   const allPaymentMethods = [...new Set([...PAYMENT_METHODS, ...outgoingPaymentMethods])];
 
@@ -46,12 +50,31 @@ const TransactionsPage = () => {
     setOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const payload = { category_id: form.category_id || null, category_name: form.category_name, date: form.date, amount: Number(Number(form.amount).toFixed(3)), payment_method: form.payment_method, notes: form.notes || null };
+  // Auto-add to outgoing if payment method matches an outgoing category
+  const autoAddToOutgoing = async (paymentMethod: string, amount: number) => {
+    if (!user || !outgoingRows) return;
+    const matchingOutgoing = outgoingRows.find(r => r.category === paymentMethod);
+    if (matchingOutgoing) {
+      const newAmount = Number(matchingOutgoing.amount) + amount;
+      await supabase.from('outgoing').update({ amount: newAmount }).eq('id', matchingOutgoing.id);
+      queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+    }
+  };
 
-    if (editingTx) { update.mutate({ ...payload, id: editingTx.id }); } else { add.mutate(payload); }
-    setOpen(false); resetForm();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = Number(Number(form.amount).toFixed(3));
+    const payload = { category_id: form.category_id || null, category_name: form.category_name, date: form.date, amount, payment_method: form.payment_method, notes: form.notes || null };
+
+    if (editingTx) {
+      update.mutate({ ...payload, id: editingTx.id });
+    } else {
+      add.mutate(payload);
+      // Auto-add to outgoing
+      await autoAddToOutgoing(form.payment_method, amount);
+    }
+    setOpen(false);
+    resetForm();
   };
 
   const handleCategoryChange = (catId: string) => {
@@ -59,7 +82,13 @@ const TransactionsPage = () => {
     setForm(f => ({ ...f, category_id: catId, category_name: cat?.source || '' }));
   };
 
-  const handleReceiptSave = (data: any) => { add.mutate(data); };
+  const handleReceiptSave = async (data: any) => {
+    add.mutate(data);
+    if (data.payment_method) {
+      await autoAddToOutgoing(data.payment_method, Number(data.amount));
+    }
+  };
+
   const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
 
   let filtered = transactions || [];
@@ -85,7 +114,6 @@ const TransactionsPage = () => {
         </button>
       </div>
 
-      {/* Big Action Buttons */}
       <div className="grid grid-cols-2 gap-3">
         <Button onClick={openAdd} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
           <Plus className="w-6 h-6" />
@@ -176,8 +204,8 @@ const TransactionsPage = () => {
 
       {/* Add/Edit Dialog */}
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{editingTx ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-md rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl">
+          <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">{editingTx ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
               <label className="text-sm font-medium text-foreground">Category</label>
@@ -211,7 +239,9 @@ const TransactionsPage = () => {
             <div><label className="text-sm font-medium text-foreground">Notes (optional)</label>
               <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
-            <Button type="submit" className="w-full">{editingTx ? 'Update' : 'Add Transaction'}</Button>
+            <Button type="submit" className="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 transition-all duration-300 active:scale-95">
+              {editingTx ? 'Update' : 'Add Transaction'}
+            </Button>
           </form>
         </DialogContent>
       </Dialog>

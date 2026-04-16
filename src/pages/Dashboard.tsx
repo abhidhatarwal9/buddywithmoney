@@ -4,7 +4,7 @@ import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, TrendingUp, Activity, Eye, EyeOff, Banknote, Shield, Award } from 'lucide-react';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Eye, EyeOff, Banknote, Shield } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
@@ -30,28 +30,6 @@ function detectSavingsFromTransactions(transactions: any[] | undefined): Record<
   }
   return map;
 }
-
-// Strip markdown formatting from text
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/\*\*/g, '')
-    .replace(/\*/g, '')
-    .replace(/#{1,6}\s/g, '')
-    .replace(/`/g, '')
-    .replace(/"/g, '');
-}
-
-// Badge definitions
-const BADGE_DEFINITIONS = [
-  { id: 'good_budgeter', label: '🎯 Good Budgeter', desc: 'Spent within budget', check: (ctx: any) => ctx.totalVariance >= 0 && ctx.totalPlanned > 0 },
-  { id: 'great_saver', label: '💰 Great Saver', desc: 'Savings rate ≥ 20%', check: (ctx: any) => ctx.savingsRate >= 20 },
-  { id: 'super_saver', label: '🌟 Super Saver', desc: 'Savings rate ≥ 30%', check: (ctx: any) => ctx.savingsRate >= 30 },
-  { id: 'investor', label: '📈 Smart Investor', desc: 'Has investments', check: (ctx: any) => ctx.totalSavings > 0 },
-  { id: 'diversified', label: '🎨 Diversified', desc: '3+ investment types', check: (ctx: any) => ctx.savingsTypeCount >= 3 },
-  { id: 'emergency_ready', label: '🛡️ Emergency Ready', desc: 'Has emergency fund', check: (ctx: any) => ctx.emergencyFund > 0 },
-  { id: 'income_tracker', label: '📊 Income Tracker', desc: 'Tracks income sources', check: (ctx: any) => ctx.totalIncoming > 0 },
-  { id: 'frugal', label: '🧘 Frugal Master', desc: 'Spending < 70% of income', check: (ctx: any) => ctx.totalIncoming > 0 && (ctx.totalActual / ctx.totalIncoming) < 0.7 },
-];
 
 const Dashboard = () => {
   const { month, year, setMonth, setYear } = useMonthYear();
@@ -94,12 +72,9 @@ const Dashboard = () => {
   const totalSavings = Object.values(mergedSavingsByType).reduce((s, v) => s + v, 0);
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
-  // Emergency fund from savings
-  const emergencyFund = (savings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0)
-    + (allSavings.data?.filter(s => s.type === 'Emergency Fund' && !(s.month === month && s.year === year)).reduce((s, r) => s + Number(r.amount_invested), 0) || 0);
+  const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
-
   const alerts: string[] = [];
   if (prevTotalSavings > 0 && totalSavings < prevTotalSavings) alerts.push('You saved less this month than last month.');
   overBudgetCategories.forEach(r => alerts.push(`You crossed your budget in ${r.source}.`));
@@ -110,21 +85,20 @@ const Dashboard = () => {
     }
   });
 
-  // Savings rate out of total budget (planned)
   const savingsRate = totalPlanned > 0 ? (totalSavings / totalPlanned) * 100 : 0;
-
   const categoryData = Object.entries(actualMap).map(([name, value]) => ({ name, value }));
   const barData = budget.data?.map(r => ({ name: r.source, Planned: Number(r.planned), Spent: actualMap[r.source] || 0 })) || [];
   const savingsPieData = Object.entries(mergedSavingsByType).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
-
-  // Badges
-  const badgeCtx = { totalVariance, totalPlanned, savingsRate, totalSavings, savingsTypeCount: Object.keys(mergedSavingsByType).length, emergencyFund, totalIncoming, totalActual };
-  const earnedBadges = BADGE_DEFINITIONS.filter(b => b.check(badgeCtx));
 
   const displayAmount = (val: number, canHide = false) => {
     if (canHide && hideAmounts) return '••••••';
     return formatAmount(val);
   };
+
+  const totalExpenses = categoryData.reduce((s, d) => s + d.value, 0);
+
+  // Financial context for AI
+  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining: ${formatAmount(remaining)}, Total Budget: ${formatAmount(totalPlanned)}, Total Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%. Categories: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}. Alerts: ${alerts.join('; ') || 'None'}.`;
 
   const stats = [
     { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
@@ -134,9 +108,6 @@ const Dashboard = () => {
     { label: 'Total Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false },
     { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
   ];
-
-  // Financial context for AI
-  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining: ${formatAmount(remaining)}, Total Budget: ${formatAmount(totalPlanned)}, Total Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%. Categories: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}. Alerts: ${alerts.join('; ') || 'None'}. Badges: ${earnedBadges.map(b => b.label).join(', ') || 'None'}.`;
 
   return (
     <div className="space-y-5">
@@ -236,7 +207,7 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Savings & Expense charts side by side */}
+      {/* Savings & Expense charts - TOTAL + PIE ONLY */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {savingsPieData.length > 0 && (
           <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 transition-all duration-300 hover:shadow-md">
@@ -244,14 +215,6 @@ const Dashboard = () => {
               <div className="flex items-center gap-2 mb-3">
                 <PiggyBank className="w-4 h-4 text-teal-500" />
                 <span className="text-sm font-semibold text-foreground">Savings & Investments</span>
-              </div>
-              <div className="grid grid-cols-2 gap-1 mb-3">
-                {savingsPieData.map(({ name, value }) => (
-                  <div key={name} className="bg-muted/40 rounded-lg p-1.5">
-                    <p className="text-[10px] text-muted-foreground">{name}</p>
-                    <p className="text-xs font-bold text-foreground">{formatAmount(value)}</p>
-                  </div>
-                ))}
               </div>
               <div className="bg-teal-500/10 rounded-lg p-2 mb-3">
                 <div className="flex items-center justify-between">
@@ -274,7 +237,15 @@ const Dashboard = () => {
         {categoryData.length > 0 && (
           <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 transition-all duration-300 hover:shadow-md">
             <CardContent className="p-4">
-              <p className="text-sm font-semibold mb-3 text-foreground">Expense by Category</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-semibold text-foreground">Expense by Category</p>
+              </div>
+              <div className="bg-destructive/10 rounded-lg p-2 mb-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-foreground">Total Expenses</span>
+                  <span className="text-sm font-bold text-destructive">{formatAmount(totalExpenses)}</span>
+                </div>
+              </div>
               <ResponsiveContainer width="100%" height={180}>
                 <PieChart>
                   <Pie data={categoryData} cx="50%" cy="50%" outerRadius={65} dataKey="value" labelLine={false}>
@@ -308,26 +279,6 @@ const Dashboard = () => {
 
       {/* Buddy AI */}
       <BuddyAI financialContext={financialContext} />
-
-      {/* Badges Earned */}
-      {earnedBadges.length > 0 && (
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 transition-all duration-300 hover:shadow-md">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <Award className="w-4 h-4 text-amber-500" />
-              <span className="text-sm font-semibold text-foreground">Badges Earned</span>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {earnedBadges.map(b => (
-                <div key={b.id} className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 rounded-xl px-3 py-2 text-center transition-all duration-200 hover:scale-105">
-                  <p className="text-sm font-bold">{b.label}</p>
-                  <p className="text-[10px] text-muted-foreground">{b.desc}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };

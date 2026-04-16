@@ -4,13 +4,14 @@ import { useTransactions } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
+import EditDialog from '@/components/EditDialog';
 
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'pf': 'PF', 'provident fund': 'PF', 'epf': 'PF',
@@ -28,17 +29,18 @@ const SavingsPage = () => {
   const { data: allSavings } = useAllSavings();
   const { data: transactions } = useTransactions(month, year);
   const { formatAmount, currency } = useCurrency();
-  const [open, setOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState<Savings | null>(null);
   const [form, setForm] = useState({ type: 'SIP', name: '', amount_invested: '', notes: '' });
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
   const resetForm = () => { setForm({ type: 'SIP', name: '', amount_invested: '', notes: '' }); setEditing(null); };
-  const openAdd = () => { resetForm(); setOpen(true); };
+  const openAdd = () => { resetForm(); setAddOpen(true); };
   const openEdit = (s: Savings) => {
     setEditing(s);
     setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), notes: s.notes || '' });
-    setOpen(true);
+    setEditDialogOpen(true);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -46,12 +48,13 @@ const SavingsPage = () => {
     const payload = { type: form.type, name: form.name, month, year, amount_invested: Number(form.amount_invested), current_value: 0, notes: form.notes || null };
     if (editing) { update.mutate({ ...payload, id: editing.id, sort_order: editing.sort_order }); }
     else { add.mutate(payload); }
-    setOpen(false); resetForm();
+    setAddOpen(false);
+    setEditDialogOpen(false);
+    resetForm();
   };
 
   const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
 
-  // Auto-detected savings from transactions
   const txSavings: { type: string; name: string; amount: number }[] = [];
   if (transactions) {
     const grouped: Record<string, number> = {};
@@ -65,16 +68,45 @@ const SavingsPage = () => {
     }
   }
 
-  // Separate emergency fund from regular savings
   const regularSavings = savings?.filter(s => s.type !== 'Emergency Fund') || [];
   const emergencyFundEntries = savings?.filter(s => s.type === 'Emergency Fund') || [];
   const thisMonthEmergency = emergencyFundEntries.reduce((s, r) => s + Number(r.amount_invested), 0);
   const totalEmergencyAllTime = allSavings?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const thisMonthInvested = (regularSavings.reduce((s, r) => s + Number(r.amount_invested), 0)) + txSavings.reduce((s, r) => s + r.amount, 0);
-  const totalAllTimeInvested = allSavings?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+  
+  // Total all time = sum of ALL months' savings (not just current month)
+  const totalAllTimeInvested = (allSavings?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0)
+    + txSavings.reduce((s, r) => s + r.amount, 0);
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
+
+  const SavingsFormContent = () => (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div>
+        <label className="text-sm font-medium text-foreground">Type</label>
+        <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>{ALL_SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+        </Select>
+      </div>
+      <div>
+        <label className="text-sm font-medium text-foreground">Name</label>
+        <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="e.g. HDFC SIP" />
+      </div>
+      <div>
+        <label className="text-sm font-medium text-foreground">Amount Invested ({currency.symbol})</label>
+        <Input type="number" value={form.amount_invested} onChange={e => setForm(f => ({ ...f, amount_invested: e.target.value }))} required min="0" step="0.001" />
+      </div>
+      <div>
+        <label className="text-sm font-medium text-foreground">Notes</label>
+        <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
+      </div>
+      <Button type="submit" className="w-full bg-gradient-to-r from-primary to-blue-500 hover:from-primary/90 hover:to-blue-500/90 transition-all duration-300 active:scale-95">
+        {editing ? 'Update' : 'Add Savings'}
+      </Button>
+    </form>
+  );
 
   return (
     <div className="space-y-4">
@@ -83,36 +115,7 @@ const SavingsPage = () => {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Savings</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
-        <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-          <DialogTrigger asChild>
-            <Button size="sm" onClick={openAdd}><Plus className="w-4 h-4 mr-1" /> Add</Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md">
-            <DialogHeader><DialogTitle>{editing ? 'Edit Savings' : 'Add Savings'}</DialogTitle></DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-3">
-              <div>
-                <label className="text-sm font-medium text-foreground">Type</label>
-                <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>{ALL_SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Name</label>
-                <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required placeholder="e.g. HDFC SIP" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Amount Invested ({currency.symbol})</label>
-                <Input type="number" value={form.amount_invested} onChange={e => setForm(f => ({ ...f, amount_invested: e.target.value }))} required min="0" />
-              </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Notes</label>
-                <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-              </div>
-              <Button type="submit" className="w-full">{editing ? 'Update' : 'Add Savings'}</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
+        <Button size="sm" onClick={openAdd}><Plus className="w-4 h-4 mr-1" /> Add</Button>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -153,7 +156,6 @@ const SavingsPage = () => {
         </CardContent>
       </Card>
 
-      {/* Auto-detected from transactions */}
       {txSavings.length > 0 && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/10">
           <CardContent className="p-3">
@@ -196,6 +198,22 @@ const SavingsPage = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Add Dialog */}
+      <Dialog open={addOpen} onOpenChange={(v) => { setAddOpen(v); if (!v) resetForm(); }}>
+        <DialogContent className="max-w-sm rounded-2xl bg-gradient-to-br from-card via-card to-teal-500/5 border-0 shadow-2xl backdrop-blur-xl">
+          <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Add Savings</DialogTitle></DialogHeader>
+          <SavingsFormContent />
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Dialog */}
+      <Dialog open={editDialogOpen} onOpenChange={(v) => { setEditDialogOpen(v); if (!v) resetForm(); }}>
+        <DialogContent className="max-w-sm rounded-2xl bg-gradient-to-br from-card via-card to-teal-500/5 border-0 shadow-2xl backdrop-blur-xl">
+          <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Edit Savings</DialogTitle></DialogHeader>
+          <SavingsFormContent />
+        </DialogContent>
+      </Dialog>
 
       <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
     </div>

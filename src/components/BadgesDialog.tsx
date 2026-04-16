@@ -1,0 +1,70 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useState } from 'react';
+import { Award } from 'lucide-react';
+
+export interface BadgeDef {
+  id: string;
+  label: string;
+  desc: string;
+  detail: string;
+  earned: boolean;
+}
+
+interface Props {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  badges: BadgeDef[];
+}
+
+export default function BadgesDialog({ open, onOpenChange, badges }: Props) {
+  const [selectedBadge, setSelectedBadge] = useState<BadgeDef | null>(null);
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-sm rounded-2xl bg-gradient-to-br from-card via-card to-amber-500/5 border-0 shadow-2xl backdrop-blur-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold">
+              <Award className="w-5 h-5 text-amber-500" />
+              <span className="bg-gradient-to-r from-amber-500 to-orange-400 bg-clip-text text-transparent">Badges Earned</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+            {badges.filter(b => b.earned).length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">No badges earned yet. Keep tracking your finances!</p>
+            )}
+            {badges.map(b => (
+              <button
+                key={b.id}
+                onClick={() => setSelectedBadge(b)}
+                className={`w-full text-left p-3 rounded-xl transition-all duration-300 active:scale-[0.97] ${
+                  b.earned
+                    ? 'bg-gradient-to-br from-amber-500/10 to-orange-500/10 hover:from-amber-500/20 hover:to-orange-500/20 shadow-sm'
+                    : 'bg-muted/30 opacity-40'
+                }`}
+              >
+                <p className="text-sm font-bold">{b.label}</p>
+                <p className="text-[10px] text-muted-foreground">{b.desc}</p>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!selectedBadge} onOpenChange={() => setSelectedBadge(null)}>
+        <DialogContent className="max-w-xs rounded-2xl bg-gradient-to-br from-card to-amber-500/10 border-0 shadow-2xl text-center">
+          <div className="py-4 space-y-3">
+            <p className="text-4xl">{selectedBadge?.label.split(' ')[0]}</p>
+            <p className="text-lg font-bold text-foreground">{selectedBadge?.label.split(' ').slice(1).join(' ')}</p>
+            <p className="text-sm text-muted-foreground">{selectedBadge?.detail}</p>
+            {selectedBadge?.earned ? (
+              <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-600">✓ Earned</span>
+            ) : (
+              <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-muted text-muted-foreground">🔒 Locked</span>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
