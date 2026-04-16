@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Bot, Send, Loader2, FileText, Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -27,8 +28,18 @@ function stripMarkdown(text: string): string {
     .replace(/\n{3,}/g, '\n\n');
 }
 
+const CHAT_STORAGE_KEY = 'buddy_ai_chat_';
+
 export default function BuddyAI({ financialContext }: Props) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { user } = useAuth();
+  const chatKey = CHAT_STORAGE_KEY + (user?.id || 'anon');
+
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = localStorage.getItem(chatKey);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [generatingReport, setGeneratingReport] = useState(false);
@@ -38,6 +49,12 @@ export default function BuddyAI({ financialContext }: Props) {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(chatKey, JSON.stringify(messages));
+    } catch {}
+  }, [messages, chatKey]);
 
   const sendMessage = async (text: string) => {
     if (!text.trim() || loading) return;
@@ -86,10 +103,13 @@ export default function BuddyAI({ financialContext }: Props) {
               <p className="text-[10px] text-muted-foreground">Your financial assistant</p>
             </div>
           </div>
-          <Button size="sm" variant="outline" onClick={generateReport} disabled={generatingReport} className="gap-1 text-xs h-7">
-            {generatingReport ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileText className="w-3 h-3" />}
-            Report
-          </Button>
+          <div className="flex gap-1">
+            <Button size="sm" variant="ghost" onClick={() => { setMessages([]); localStorage.removeItem(chatKey); }} className="text-xs h-7 px-2">Clear</Button>
+            <Button size="sm" variant="outline" onClick={generateReport} disabled={generatingReport} className="gap-1 text-xs h-7">
+              {generatingReport ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileText className="w-3 h-3" />}
+              Report
+            </Button>
+          </div>
         </div>
 
         <div ref={scrollRef} className="h-48 overflow-y-auto space-y-2 mb-3 scrollbar-thin">
