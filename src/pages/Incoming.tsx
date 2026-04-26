@@ -5,35 +5,44 @@ import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil } from 'lucide-react';
-import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
-import EditDialog from '@/components/EditDialog';
+import { Plus, ChevronRight } from 'lucide-react';
+import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 
 const IncomingPage = () => {
   const { month, year, label } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useIncoming(month, year);
   const { formatAmount } = useCurrency();
-  const [editId, setEditId] = useState<string | null>(null);
-  const [editValues, setEditValues] = useState<Record<string, string>>({});
-  const [editCurrentValues, setEditCurrentValues] = useState<Record<string, string>>({});
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [addOpen, setAddOpen] = useState(false);
+  const [detail, setDetail] = useState<EntryDetailValue | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  const startEdit = (id: string, source: string, amount: number) => {
-    setEditId(id);
-    setEditValues({ source, amount: String(amount) });
-    setEditCurrentValues({ source, amount: formatAmount(amount) });
+  const openRow = (row: any) => {
+    setActiveId(row.id);
+    setDetail({
+      id: row.id,
+      name: row.source,
+      amount: Number(row.amount),
+      isFromOthers: row.kind === 'from_others',
+      people: row.people || [],
+    });
+    setDetailOpen(true);
   };
 
-  const saveEdit = (values: Record<string, string>) => {
-    if (editId) { upsert.mutate({ id: editId, source: values.source, amount: Number(values.amount) }); setEditId(null); }
+  const openAdd = () => {
+    setActiveId(null);
+    setDetail({ name: '', amount: 0 });
+    setDetailOpen(true);
   };
 
-  const handleAdd = (values: Record<string, string>) => {
-    upsert.mutate({ source: values.source, amount: Number(values.amount) });
+  const handleSave = (next: EntryDetailValue) => {
+    if (next.id) {
+      upsert.mutate({ id: next.id, source: next.name, amount: next.amount, people: next.people });
+    } else {
+      upsert.mutate({ source: next.name, amount: next.amount });
+    }
   };
 
-  const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
+  const handleDelete = () => { if (activeId) remove.mutate(activeId); };
 
   const total = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
 
@@ -46,70 +55,44 @@ const IncomingPage = () => {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-400 bg-clip-text text-transparent">Incoming</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
-        <Button size="sm" onClick={() => setAddOpen(true)}>
+        <Button size="sm" onClick={openAdd}>
           <Plus className="w-4 h-4 mr-1" /> Add
         </Button>
       </div>
 
       <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-emerald-50/30 dark:to-emerald-950/10">
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border bg-emerald-500/5">
-                <th className="text-left p-3 font-medium text-muted-foreground">Source</th>
-                <th className="text-right p-3 font-medium text-muted-foreground">Amount</th>
-                <th className="p-3 w-24"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows?.map(row => (
-                <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                  <td className="p-3 font-medium text-foreground">{row.source}</td>
-                  <td className="p-3 text-right text-foreground">{formatAmount(Number(row.amount))}</td>
-                  <td className="p-2 flex gap-2">
-                    <button onClick={() => startEdit(row.id, row.source, Number(row.amount))} className="text-muted-foreground hover:text-foreground active:scale-90 transition-all"><Pencil className="w-5 h-5" /></button>
-                    <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive active:scale-90 transition-all"><Trash2 className="w-5 h-5" /></button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="bg-emerald-500/5 font-semibold">
-                <td className="p-3 text-foreground">Total</td>
-                <td className="p-3 text-right text-foreground">{formatAmount(total)}</td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
+        <CardContent className="p-0 divide-y divide-border">
+          {rows?.map(row => (
+            <button
+              key={row.id}
+              onClick={() => openRow(row)}
+              className="w-full flex items-center justify-between p-3 hover:bg-emerald-500/5 transition-all duration-200 active:scale-[0.99] text-left"
+            >
+              <div className="flex-1 min-w-0">
+                <p className="font-medium text-foreground truncate">{row.source}</p>
+                {row.kind === 'from_others' && (row as any).people?.length > 0 && (
+                  <p className="text-[10px] text-muted-foreground">{(row as any).people.length} {(row as any).people.length === 1 ? 'person' : 'people'}</p>
+                )}
+              </div>
+              <span className="font-semibold text-foreground mr-2">{formatAmount(Number(row.amount))}</span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </button>
+          ))}
+          <div className="flex justify-between p-3 bg-emerald-500/5 font-semibold">
+            <span className="text-foreground">Total</span>
+            <span className="text-foreground">{formatAmount(total)}</span>
+          </div>
         </CardContent>
       </Card>
 
-      <EditDialog
-        open={!!editId}
-        onOpenChange={() => setEditId(null)}
-        title="Edit Income Source"
-        fields={[
-          { key: 'source', label: 'Source Name' },
-          { key: 'amount', label: 'Amount', type: 'number' },
-        ]}
-        values={editValues}
-        currentValues={editCurrentValues}
-        onSave={saveEdit}
+      <EntryDetailDialog
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        kind="incoming"
+        value={detail}
+        onSave={handleSave}
+        onDelete={activeId ? handleDelete : undefined}
       />
-
-      <EditDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        title="Add Income Source"
-        fields={[
-          { key: 'source', label: 'Source Name', placeholder: 'e.g. Salary, Freelance' },
-          { key: 'amount', label: 'Amount', type: 'number', placeholder: '0' },
-        ]}
-        values={{ source: '', amount: '' }}
-        onSave={handleAdd}
-      />
-
-      <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
     </div>
   );
 };
