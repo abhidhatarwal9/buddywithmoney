@@ -7,11 +7,12 @@ import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
+import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
 import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from '@/hooks/useTheme';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
 
 const tabs = [
@@ -22,16 +23,16 @@ const tabs = [
   { path: '/outgoing', label: 'Out', icon: ArrowUpCircle },
 ];
 
-const BADGE_DEFINITIONS = [
-  { id: 'good_budgeter', label: '🎯 Good Budgeter', desc: 'Spent within budget', detail: 'You kept your spending within your planned budget. Great discipline!', check: (ctx: any) => ctx.totalVariance >= 0 && ctx.totalPlanned > 0 },
-  { id: 'great_saver', label: '💰 Great Saver', desc: 'Savings rate ≥ 20%', detail: 'Your savings rate is 20% or more of your total budget. Keep it up!', check: (ctx: any) => ctx.savingsRate >= 20 },
-  { id: 'super_saver', label: '🌟 Super Saver', desc: 'Savings rate ≥ 30%', detail: 'Amazing! You save 30% or more. You\'re building serious wealth.', check: (ctx: any) => ctx.savingsRate >= 30 },
-  { id: 'investor', label: '📈 Smart Investor', desc: 'Has investments', detail: 'You have active investments. Your money is working for you!', check: (ctx: any) => ctx.totalSavings > 0 },
-  { id: 'diversified', label: '🎨 Diversified', desc: '3+ investment types', detail: 'You invest across 3+ different asset types. Smart diversification!', check: (ctx: any) => ctx.savingsTypeCount >= 3 },
-  { id: 'emergency_ready', label: '🛡️ Emergency Ready', desc: 'Has emergency fund', detail: 'You have an emergency fund set up. You\'re prepared for the unexpected!', check: (ctx: any) => ctx.emergencyFund > 0 },
-  { id: 'income_tracker', label: '📊 Income Tracker', desc: 'Tracks income sources', detail: 'You actively track your income sources. Knowledge is power!', check: (ctx: any) => ctx.totalIncoming > 0 },
-  { id: 'frugal', label: '🧘 Frugal Master', desc: 'Spending < 70% of income', detail: 'You spend less than 70% of your income. Exceptional financial control!', check: (ctx: any) => ctx.totalIncoming > 0 && (ctx.totalActual / ctx.totalIncoming) < 0.7 },
-];
+const SYSTEM_BADGE_CHECKS: Record<string, (ctx: any) => boolean> = {
+  good_budgeter: ctx => ctx.totalVariance >= 0 && ctx.totalPlanned > 0,
+  great_saver: ctx => ctx.savingsRate >= 20,
+  super_saver: ctx => ctx.savingsRate >= 30,
+  investor: ctx => ctx.totalSavings > 0,
+  diversified: ctx => ctx.savingsTypeCount >= 3,
+  emergency_ready: ctx => ctx.emergencyFund > 0,
+  income_tracker: ctx => ctx.totalIncoming > 0,
+  frugal: ctx => ctx.totalIncoming > 0 && (ctx.totalActual / ctx.totalIncoming) < 0.7,
+};
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { signOut } = useAuth();
@@ -48,6 +49,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useTheme();
   const { currency, setCurrencyCode } = useCurrency();
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const badgesHook = useBadges();
 
   useSwipeNavigation();
 
@@ -59,7 +61,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  // Badge context
+  // Compute badge context
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
   const totalIncoming = incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
@@ -70,9 +72,46 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const savingsTypeCount = new Set(savings.data?.filter(s => s.type !== 'Emergency Fund').map(s => s.type)).size;
 
   const badgeCtx = { totalVariance, totalPlanned, savingsRate, totalSavings: totalSavingsVal, savingsTypeCount, emergencyFund, totalIncoming, totalActual };
-  const allBadges: BadgeDef[] = BADGE_DEFINITIONS.map(b => ({
-    id: b.id, label: b.label, desc: b.desc, detail: b.detail, earned: b.check(badgeCtx),
-  }));
+
+  // Auto-award system badges that the user qualifies for
+  useEffect(() => {
+    if (!badgesHook.data) return;
+    const earnedCodes = new Set(badgesHook.data.map(b => b.code));
+    SYSTEM_BADGES.forEach(def => {
+      if (!earnedCodes.has(def.code) && SYSTEM_BADGE_CHECKS[def.code]?.(badgeCtx)) {
+        badgesHook.award.mutate({ code: def.code, name: def.name, description: def.description, icon: def.icon, awarded_by: 'system' });
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budget.data, savings.data, transactions.data, allSavings.data, badgesHook.data]);
+
+  // Build merged badge list (system + AI-earned), with earned status and details
+  const earnedRows = badgesHook.data || [];
+  const earnedMap = new Map(earnedRows.map(b => [b.code, b]));
+  const systemDefs: BadgeDef[] = SYSTEM_BADGES.map(def => {
+    const row = earnedMap.get(def.code);
+    return {
+      id: def.code,
+      label: `${def.icon} ${def.name}`,
+      desc: def.description,
+      detail: def.description,
+      earned: !!row,
+      icon: def.icon,
+      name: def.name,
+    };
+  });
+  const aiOnly: BadgeDef[] = earnedRows
+    .filter(r => !SYSTEM_BADGES.some(s => s.code === r.code))
+    .map(r => ({
+      id: r.code,
+      label: `${r.icon || '🏅'} ${r.name}`,
+      desc: r.description || 'Awarded by Buddy AI',
+      detail: r.description || 'Awarded by Buddy AI based on your financial behavior.',
+      earned: true,
+      icon: r.icon || '🏅',
+      name: r.name,
+    }));
+  const allBadges = [...systemDefs, ...aiOnly];
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -147,7 +186,6 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
         {children}
       </main>
 
-      {/* 5-button bubble navigation */}
       <nav className="fixed bottom-0 left-0 right-0 z-30">
         <div className="bg-card/80 backdrop-blur-xl border-t border-border/50">
           <div className="flex justify-around items-center max-w-lg mx-auto py-1">
