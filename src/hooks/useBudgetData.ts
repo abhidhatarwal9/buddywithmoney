@@ -158,9 +158,9 @@ export function useIncoming(month?: number, year?: number) {
         }));
         const { data: inserted, error: insertError } = await supabase.from('incoming').insert(rows).select();
         if (insertError) throw insertError;
-        return inserted as IncomingRow[];
+        return inserted as unknown as IncomingRow[];
       }
-      return data as IncomingRow[];
+      return data as unknown as IncomingRow[];
     },
     enabled: !!user,
   });
