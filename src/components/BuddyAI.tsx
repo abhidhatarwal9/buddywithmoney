@@ -6,6 +6,8 @@ import { Bot, Send, Loader2, FileText, Sparkles } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBadges } from '@/hooks/useBadges';
+import { toast } from 'sonner';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -33,6 +35,7 @@ const CHAT_STORAGE_KEY = 'buddy_ai_chat_';
 export default function BuddyAI({ financialContext }: Props) {
   const { user } = useAuth();
   const chatKey = CHAT_STORAGE_KEY + (user?.id || 'anon');
+  const badges = useBadges();
 
   const [messages, setMessages] = useState<Message[]>(() => {
     try {
@@ -69,7 +72,15 @@ export default function BuddyAI({ financialContext }: Props) {
         body: { messages: allMessages, financialContext, currency: currency.code },
       });
       if (error) throw error;
-      setMessages(prev => [...prev, { role: 'assistant', content: stripMarkdown(data.reply) }]);
+      const reply: string = stripMarkdown(data.reply);
+      setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
+      // Detect a badge suggestion in AI reply (format: [BADGE: code|Name|icon|description])
+      const m = data.reply.match(/\[BADGE:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]/i);
+      if (m) {
+        const code = m[1].trim().toLowerCase().replace(/\s+/g, '_');
+        await badges.award.mutateAsync({ code, name: m[2].trim(), icon: m[3].trim(), description: m[4].trim(), awarded_by: 'ai' });
+        toast.success(`🎉 New badge: ${m[2].trim()}`);
+      }
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t process that. Please try again.' }]);
     }
