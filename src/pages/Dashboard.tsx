@@ -4,10 +4,11 @@ import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Eye, EyeOff, Banknote, Shield } from 'lucide-react';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Eye, EyeOff, Banknote, Shield, Award } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
+import { useBadges } from '@/hooks/useBadges';
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
 const SAVINGS_COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(280, 60%, 55%)', 'hsl(0, 72%, 51%)', 'hsl(180, 60%, 50%)', 'hsl(330, 60%, 55%)'];
@@ -101,13 +102,16 @@ const Dashboard = () => {
   const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining: ${formatAmount(remaining)}, Total Budget: ${formatAmount(totalPlanned)}, Total Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%. Categories: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}. Alerts: ${alerts.join('; ') || 'None'}.`;
 
   const stats = [
-    { label: 'Total Incoming', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
-    { label: 'Total Outgoing', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive', hideable: true },
+    { label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
+    { label: 'Outgoing Balance', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive', hideable: true },
     { label: 'Remaining Balance', value: remaining, icon: Wallet, color: remaining >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
-    { label: 'Total Budget', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false },
-    { label: 'Total Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false },
+    { label: 'Budget Planned', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false },
+    { label: 'Budget Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false },
     { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
   ];
+
+  const badges = useBadges();
+  const earnedBadges = badges.data || [];
 
   return (
     <div className="space-y-5">
@@ -279,6 +283,29 @@ const Dashboard = () => {
 
       {/* Buddy AI */}
       <BuddyAI financialContext={financialContext} />
+
+      {/* Earned Badges */}
+      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 transition-all duration-300 hover:shadow-md">
+        <CardContent className="p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Award className="w-4 h-4 text-amber-500" />
+            <span className="text-sm font-semibold text-foreground">Badges Earned</span>
+            <span className="ml-auto text-xs text-muted-foreground">{earnedBadges.length}</span>
+          </div>
+          {earnedBadges.length === 0 ? (
+            <p className="text-xs text-muted-foreground text-center py-2">No badges yet — keep budgeting and chatting with Buddy AI!</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {earnedBadges.map(b => (
+                <div key={b.id} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-gradient-to-br from-amber-500/10 to-orange-500/10 text-xs">
+                  <span className="text-base leading-none">{b.icon || '🏅'}</span>
+                  <span className="font-medium text-foreground">{b.name}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };
