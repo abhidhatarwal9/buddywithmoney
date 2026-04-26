@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useTransactions, useSalaryBudget, useOutgoing, type Transaction } from '@/hooks/useBudgetData';
+import { useTransactions, useSalaryBudget, useOutgoing, useIncoming, type Transaction } from '@/hooks/useBudgetData';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,67 +12,71 @@ import { Plus, Trash2, Pencil, Filter, Camera, Receipt } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 import TransactionDetailDialog from '@/components/TransactionDetailDialog';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
 
-const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
+const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
 
 const TransactionsPage = () => {
   const { month, year, label } = useMonthYear();
   const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
   const { data: categories } = useSalaryBudget(month, year);
   const { data: outgoingRows } = useOutgoing(month, year);
+  const { data: incomingRows } = useIncoming(month, year);
   const { formatAmount, currency } = useCurrency();
-  const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
-  const [form, setForm] = useState({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '', tx_currency: '' });
+  const [form, setForm] = useState({
+    category_id: '', category_name: '', date: new Date().toISOString().split('T')[0],
+    amount: '', payment_method: 'Cash', notes: '', tx_currency: '',
+    deduct_from_id: '', deduct_from_name: '',
+    to_be_paid_id: '', to_be_paid_name: '',
+  });
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMethod, setFilterMethod] = useState('all');
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
+  const [filterAmountMin, setFilterAmountMin] = useState('');
+  const [filterAmountMax, setFilterAmountMax] = useState('');
+  const [filterDeductFrom, setFilterDeductFrom] = useState('all');
+  const [filterToBePaid, setFilterToBePaid] = useState('all');
+  const [filterSearch, setFilterSearch] = useState('');
+  const [filterSort, setFilterSort] = useState('date_desc');
   const [showFilters, setShowFilters] = useState(false);
   const [receiptView, setReceiptView] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
 
-  const outgoingPaymentMethods = outgoingRows?.map(r => r.category) || [];
-  const allPaymentMethods = [...new Set([...PAYMENT_METHODS, ...outgoingPaymentMethods])];
-
-  const resetForm = () => { setForm({ category_id: '', category_name: '', date: new Date().toISOString().split('T')[0], amount: '', payment_method: 'Cash', notes: '', tx_currency: '' }); setEditingTx(null); };
+  const resetForm = () => {
+    setForm({
+      category_id: '', category_name: '', date: new Date().toISOString().split('T')[0],
+      amount: '', payment_method: 'Cash', notes: '', tx_currency: '',
+      deduct_from_id: '', deduct_from_name: '', to_be_paid_id: '', to_be_paid_name: '',
+    });
+    setEditingTx(null);
+  };
   const openAdd = () => { resetForm(); setOpen(true); };
   const openEdit = (tx: Transaction) => {
     setEditingTx(tx);
-    setForm({ category_id: tx.category_id || '', category_name: tx.category_name, date: tx.date, amount: String(tx.amount), payment_method: tx.payment_method, notes: tx.notes || '', tx_currency: '' });
+    setForm({
+      category_id: tx.category_id || '', category_name: tx.category_name, date: tx.date,
+      amount: String(tx.amount), payment_method: tx.payment_method, notes: tx.notes || '', tx_currency: '',
+      deduct_from_id: tx.deduct_from_id || '', deduct_from_name: tx.deduct_from_name || '',
+      to_be_paid_id: tx.to_be_paid_id || '', to_be_paid_name: tx.to_be_paid_name || '',
+    });
     setOpen(true);
-  };
-
-  // Auto-add to outgoing if payment method matches an outgoing category
-  const autoAddToOutgoing = async (paymentMethod: string, amount: number) => {
-    if (!user || !outgoingRows) return;
-    const matchingOutgoing = outgoingRows.find(r => r.category === paymentMethod);
-    if (matchingOutgoing) {
-      const newAmount = Number(matchingOutgoing.amount) + amount;
-      await supabase.from('outgoing').update({ amount: newAmount }).eq('id', matchingOutgoing.id);
-      queryClient.invalidateQueries({ queryKey: ['outgoing'] });
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = Number(Number(form.amount).toFixed(3));
-    const payload = { category_id: form.category_id || null, category_name: form.category_name, date: form.date, amount, payment_method: form.payment_method, notes: form.notes || null };
-
-    if (editingTx) {
-      update.mutate({ ...payload, id: editingTx.id });
-    } else {
-      add.mutate(payload);
-      // Auto-add to outgoing
-      await autoAddToOutgoing(form.payment_method, amount);
-    }
+    const payload: any = {
+      category_id: form.category_id || null, category_name: form.category_name,
+      date: form.date, amount, payment_method: form.payment_method, notes: form.notes || null,
+      deduct_from_id: form.deduct_from_id || null, deduct_from_name: form.deduct_from_name || null,
+      to_be_paid_id: form.to_be_paid_id || null, to_be_paid_name: form.to_be_paid_name || null,
+    };
+    if (editingTx) update.mutate({ ...payload, id: editingTx.id });
+    else add.mutate(payload);
     setOpen(false);
     resetForm();
   };
@@ -81,12 +85,19 @@ const TransactionsPage = () => {
     const cat = categories?.find(c => c.id === catId);
     setForm(f => ({ ...f, category_id: catId, category_name: cat?.source || '' }));
   };
+  const handleDeductFrom = (id: string) => {
+    if (id === 'none') { setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' })); return; }
+    const r = incomingRows?.find(x => x.id === id);
+    setForm(f => ({ ...f, deduct_from_id: id, deduct_from_name: r?.source || '' }));
+  };
+  const handleToBePaid = (id: string) => {
+    if (id === 'none') { setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' })); return; }
+    const r = outgoingRows?.find(x => x.id === id);
+    setForm(f => ({ ...f, to_be_paid_id: id, to_be_paid_name: r?.category || '' }));
+  };
 
   const handleReceiptSave = async (data: any) => {
     add.mutate(data);
-    if (data.payment_method) {
-      await autoAddToOutgoing(data.payment_method, Number(data.amount));
-    }
   };
 
   const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
@@ -96,9 +107,36 @@ const TransactionsPage = () => {
   if (filterMethod !== 'all') filtered = filtered.filter(t => t.payment_method === filterMethod);
   if (filterDateFrom) filtered = filtered.filter(t => t.date >= filterDateFrom);
   if (filterDateTo) filtered = filtered.filter(t => t.date <= filterDateTo);
+  if (filterAmountMin) filtered = filtered.filter(t => Number(t.amount) >= Number(filterAmountMin));
+  if (filterAmountMax) filtered = filtered.filter(t => Number(t.amount) <= Number(filterAmountMax));
+  if (filterDeductFrom !== 'all') filtered = filtered.filter(t => (t.deduct_from_id || '') === filterDeductFrom);
+  if (filterToBePaid !== 'all') filtered = filtered.filter(t => (t.to_be_paid_id || '') === filterToBePaid);
+  if (filterSearch) {
+    const q = filterSearch.toLowerCase();
+    filtered = filtered.filter(t =>
+      t.category_name.toLowerCase().includes(q) ||
+      (t.notes || '').toLowerCase().includes(q) ||
+      (t.payment_method || '').toLowerCase().includes(q));
+  }
+  filtered = [...filtered].sort((a, b) => {
+    if (filterSort === 'date_asc') return a.date.localeCompare(b.date);
+    if (filterSort === 'date_desc') return b.date.localeCompare(a.date);
+    if (filterSort === 'amount_asc') return Number(a.amount) - Number(b.amount);
+    if (filterSort === 'amount_desc') return Number(b.amount) - Number(a.amount);
+    return 0;
+  });
 
   const total = filtered.reduce((s, t) => s + Number(t.amount), 0);
   const txCurrencySymbol = form.tx_currency ? CURRENCIES.find(c => c.code === form.tx_currency)?.symbol || currency.symbol : currency.symbol;
+
+  const clearFilters = () => {
+    setFilterCategory('all'); setFilterMethod('all'); setFilterDateFrom(''); setFilterDateTo('');
+    setFilterAmountMin(''); setFilterAmountMax(''); setFilterDeductFrom('all'); setFilterToBePaid('all');
+    setFilterSearch(''); setFilterSort('date_desc');
+  };
+  const hasFilters = filterCategory !== 'all' || filterMethod !== 'all' || filterDateFrom || filterDateTo
+    || filterAmountMin || filterAmountMax || filterDeductFrom !== 'all' || filterToBePaid !== 'all'
+    || filterSearch || filterSort !== 'date_desc';
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -128,6 +166,7 @@ const TransactionsPage = () => {
       {showFilters && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-50/20 dark:to-violet-950/10">
           <CardContent className="p-3 space-y-2">
+            <Input placeholder="Search…" value={filterSearch} onChange={e => setFilterSearch(e.target.value)} className="h-8 text-xs" />
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-xs text-muted-foreground">Category</label>
@@ -140,17 +179,35 @@ const TransactionsPage = () => {
                 </Select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Method</label>
+                <label className="text-xs text-muted-foreground">Payment Method</label>
                 <Select value={filterMethod} onValueChange={setFilterMethod}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All</SelectItem>
-                    {allPaymentMethods.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    {PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs text-muted-foreground">Deducted From</label>
+                <Select value={filterDeductFrom} onValueChange={setFilterDeductFrom}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground">To Be Paid</label>
+                <Select value={filterToBePaid} onValueChange={setFilterToBePaid}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
               <div>
                 <label className="text-xs text-muted-foreground">Date From</label>
                 <Input type="date" value={filterDateFrom} onChange={e => setFilterDateFrom(e.target.value)} className="h-8 text-xs" />
@@ -159,11 +216,29 @@ const TransactionsPage = () => {
                 <label className="text-xs text-muted-foreground">Date To</label>
                 <Input type="date" value={filterDateTo} onChange={e => setFilterDateTo(e.target.value)} className="h-8 text-xs" />
               </div>
+              <div>
+                <label className="text-xs text-muted-foreground">Min Amount</label>
+                <Input type="number" value={filterAmountMin} onChange={e => setFilterAmountMin(e.target.value)} className="h-8 text-xs" />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground">Max Amount</label>
+                <Input type="number" value={filterAmountMax} onChange={e => setFilterAmountMax(e.target.value)} className="h-8 text-xs" />
+              </div>
+              <div className="col-span-2">
+                <label className="text-xs text-muted-foreground">Sort</label>
+                <Select value={filterSort} onValueChange={setFilterSort}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="date_desc">Date (newest first)</SelectItem>
+                    <SelectItem value="date_asc">Date (oldest first)</SelectItem>
+                    <SelectItem value="amount_desc">Amount (high → low)</SelectItem>
+                    <SelectItem value="amount_asc">Amount (low → high)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            {(filterCategory !== 'all' || filterMethod !== 'all' || filterDateFrom || filterDateTo) && (
-              <Button variant="ghost" size="sm" className="text-xs w-full" onClick={() => { setFilterCategory('all'); setFilterMethod('all'); setFilterDateFrom(''); setFilterDateTo(''); }}>
-                Clear Filters
-              </Button>
+            {hasFilters && (
+              <Button variant="ghost" size="sm" className="text-xs w-full" onClick={clearFilters}>Clear Filters</Button>
             )}
           </CardContent>
         </Card>
@@ -177,14 +252,18 @@ const TransactionsPage = () => {
             <div className="divide-y divide-border">
               {filtered.map(tx => (
                 <div key={tx.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-all duration-200 cursor-pointer active:bg-muted/50" onClick={() => setDetailTx(tx)}>
-                  {'receipt_image_url' in tx && (tx as any).receipt_image_url && (
-                    <button onClick={e => { e.stopPropagation(); setReceiptView((tx as any).receipt_image_url); }} className="shrink-0">
+                  {tx.receipt_image_url && (
+                    <button onClick={e => { e.stopPropagation(); setReceiptView(tx.receipt_image_url!); }} className="shrink-0">
                       <Receipt className="w-4 h-4 text-primary" />
                     </button>
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground truncate">{tx.category_name}</p>
-                    <p className="text-xs text-muted-foreground">{tx.date} · {tx.payment_method}{tx.notes ? ` · ${tx.notes}` : ''}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {tx.date} · {tx.payment_method}
+                      {tx.deduct_from_name ? ` · from ${tx.deduct_from_name}` : ''}
+                      {tx.to_be_paid_name ? ` · → ${tx.to_be_paid_name}` : ''}
+                    </p>
                   </div>
                   <p className="font-semibold text-foreground whitespace-nowrap">{formatAmount(Number(Number(tx.amount).toFixed(3)))}</p>
                   <div className="flex gap-2 shrink-0">
@@ -204,7 +283,7 @@ const TransactionsPage = () => {
 
       {/* Add/Edit Dialog */}
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-        <DialogContent className="max-w-md rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl">
           <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">{editingTx ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>
@@ -233,7 +312,27 @@ const TransactionsPage = () => {
             <div><label className="text-sm font-medium text-foreground">Payment Method</label>
               <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{allPaymentMethods.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground">Deducting From <span className="text-xs text-muted-foreground">(reduces this incoming)</span></label>
+              <Select value={form.deduct_from_id || 'none'} onValueChange={handleDeductFrom}>
+                <SelectTrigger><SelectValue placeholder="Select source (optional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— None —</SelectItem>
+                  {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground">To Be Paid <span className="text-xs text-muted-foreground">(adds to this outgoing — optional)</span></label>
+              <Select value={form.to_be_paid_id || 'none'} onValueChange={handleToBePaid}>
+                <SelectTrigger><SelectValue placeholder="Select outgoing (optional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— None —</SelectItem>
+                  {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                </SelectContent>
               </Select>
             </div>
             <div><label className="text-sm font-medium text-foreground">Notes (optional)</label>
@@ -246,7 +345,7 @@ const TransactionsPage = () => {
         </DialogContent>
       </Dialog>
 
-      <ReceiptScanner open={scanOpen} onOpenChange={setScanOpen} categories={categories || []} onSave={handleReceiptSave} />
+      <ReceiptScanner open={scanOpen} onOpenChange={setScanOpen} categories={categories || []} incomingRows={incomingRows || []} outgoingRows={outgoingRows || []} onSave={handleReceiptSave} />
       <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
       <TransactionDetailDialog transaction={detailTx} open={!!detailTx} onOpenChange={() => setDetailTx(null)} />
 
