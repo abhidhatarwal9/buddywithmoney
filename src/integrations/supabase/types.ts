@@ -14,12 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      badges: {
+        Row: {
+          awarded_by: string
+          code: string
+          created_at: string
+          description: string | null
+          icon: string | null
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          awarded_by?: string
+          code: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          awarded_by?: string
+          code?: string
+          created_at?: string
+          description?: string | null
+          icon?: string | null
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       incoming: {
         Row: {
           amount: number
           created_at: string
           id: string
+          is_default: boolean
+          kind: string
           month: number
+          people: Json
           sort_order: number
           source: string
           updated_at: string
@@ -30,7 +66,10 @@ export type Database = {
           amount?: number
           created_at?: string
           id?: string
+          is_default?: boolean
+          kind?: string
           month?: number
+          people?: Json
           sort_order?: number
           source: string
           updated_at?: string
@@ -41,7 +80,10 @@ export type Database = {
           amount?: number
           created_at?: string
           id?: string
+          is_default?: boolean
+          kind?: string
           month?: number
+          people?: Json
           sort_order?: number
           source?: string
           updated_at?: string
@@ -56,6 +98,8 @@ export type Database = {
           category: string
           created_at: string
           id: string
+          is_default: boolean
+          kind: string
           month: number
           sort_order: number
           updated_at: string
@@ -67,6 +111,8 @@ export type Database = {
           category: string
           created_at?: string
           id?: string
+          is_default?: boolean
+          kind?: string
           month?: number
           sort_order?: number
           updated_at?: string
@@ -78,6 +124,8 @@ export type Database = {
           category?: string
           created_at?: string
           id?: string
+          is_default?: boolean
+          kind?: string
           month?: number
           sort_order?: number
           updated_at?: string
@@ -132,6 +180,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_default: boolean
           month: number
           planned: number
           sort_order: number
@@ -143,6 +192,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          is_default?: boolean
           month?: number
           planned?: number
           sort_order?: number
@@ -154,6 +204,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          is_default?: boolean
           month?: number
           planned?: number
           sort_order?: number
@@ -216,10 +267,14 @@ export type Database = {
           category_name: string
           created_at: string
           date: string
+          deduct_from_id: string | null
+          deduct_from_name: string | null
           id: string
           notes: string | null
           payment_method: string
           receipt_image_url: string | null
+          to_be_paid_id: string | null
+          to_be_paid_name: string | null
           updated_at: string
           user_id: string
         }
@@ -229,10 +284,14 @@ export type Database = {
           category_name: string
           created_at?: string
           date?: string
+          deduct_from_id?: string | null
+          deduct_from_name?: string | null
           id?: string
           notes?: string | null
           payment_method?: string
           receipt_image_url?: string | null
+          to_be_paid_id?: string | null
+          to_be_paid_name?: string | null
           updated_at?: string
           user_id: string
         }
@@ -242,10 +301,14 @@ export type Database = {
           category_name?: string
           created_at?: string
           date?: string
+          deduct_from_id?: string | null
+          deduct_from_name?: string | null
           id?: string
           notes?: string | null
           payment_method?: string
           receipt_image_url?: string | null
+          to_be_paid_id?: string | null
+          to_be_paid_name?: string | null
           updated_at?: string
           user_id?: string
         }

@@ -74,10 +74,10 @@ const SavingsPage = () => {
   const totalEmergencyAllTime = allSavings?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const thisMonthInvested = (regularSavings.reduce((s, r) => s + Number(r.amount_invested), 0)) + txSavings.reduce((s, r) => s + r.amount, 0);
-  
-  // Total all time = sum of ALL months' savings (not just current month)
-  const totalAllTimeInvested = (allSavings?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0)
-    + txSavings.reduce((s, r) => s + r.amount, 0);
+
+  // Total all time = sum of ALL months' regular savings (excludes Emergency Fund) + this-month auto-detected from transactions
+  const allTimeRegular = allSavings?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+  const totalAllTimeInvested = allTimeRegular + txSavings.reduce((s, r) => s + r.amount, 0);
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 

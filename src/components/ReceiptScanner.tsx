@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Camera, Upload, Loader2, X, Trash2 } from 'lucide-react';
+import { Camera, Upload, Loader2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -8,9 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { toast } from 'sonner';
-import type { SalaryBudget } from '@/hooks/useBudgetData';
+import type { SalaryBudget, IncomingRow, OutgoingRow } from '@/hooks/useBudgetData';
 
-const PAYMENT_METHODS = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
+const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
 
 interface LineItem { name: string; quantity?: number; price: number; }
 interface ExtractedData {
@@ -22,15 +22,19 @@ interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   categories: SalaryBudget[];
+  incomingRows: IncomingRow[];
+  outgoingRows: OutgoingRow[];
   onSave: (data: {
     category_id: string | null; category_name: string; date: string;
     amount: number; payment_method: string; notes: string | null; receipt_image_url: string | null;
+    deduct_from_id: string | null; deduct_from_name: string | null;
+    to_be_paid_id: string | null; to_be_paid_name: string | null;
   }) => void;
 }
 
-export default function ReceiptScanner({ open, onOpenChange, categories, onSave }: Props) {
+export default function ReceiptScanner({ open, onOpenChange, categories, incomingRows, outgoingRows, onSave }: Props) {
   const { user } = useAuth();
-  const { currency } = useCurrency();
+  const { currency, formatAmount } = useCurrency();
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<'pick' | 'scanning' | 'confirm'>('pick');
@@ -41,11 +45,16 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
   const [form, setForm] = useState({
     category_id: '', category_name: '', date: '', amount: '', discount: '0',
     payment_method: 'Cash', notes: '', tx_currency: '',
+    deduct_from_id: '', deduct_from_name: '',
+    to_be_paid_id: '', to_be_paid_name: '',
   });
 
   const reset = () => {
     setStep('pick'); setImagePreview(null); setImageFile(null); setExtracted(null); setLineItems([]);
-    setForm({ category_id: '', category_name: '', date: '', amount: '', discount: '0', payment_method: 'Cash', notes: '', tx_currency: '' });
+    setForm({
+      category_id: '', category_name: '', date: '', amount: '', discount: '0', payment_method: 'Cash',
+      notes: '', tx_currency: '', deduct_from_id: '', deduct_from_name: '', to_be_paid_id: '', to_be_paid_name: '',
+    });
   };
 
   const handleFile = async (file: File) => {
@@ -71,6 +80,7 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
         discount: String(data.discount_amount || 0),
         payment_method: PAYMENT_METHODS.includes(data.payment_method) ? data.payment_method : 'Cash',
         notes: data.merchant_name || '', tx_currency: currency.code,
+        deduct_from_id: '', deduct_from_name: '', to_be_paid_id: '', to_be_paid_name: '',
       });
       setStep('confirm');
     } catch (err: any) {
@@ -90,17 +100,25 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
   const removeLineItem = (index: number) => {
     const newItems = lineItems.filter((_, i) => i !== index);
     setLineItems(newItems);
-    const newTotal = newItems.reduce((s, item) => s + item.price, 0);
-    setForm(f => ({ ...f, amount: String(newTotal) }));
+    setForm(f => ({ ...f, amount: String(newItems.reduce((s, item) => s + item.price, 0)) }));
   };
-
   const updateLineItem = (index: number, field: keyof LineItem, value: string) => {
     const updated = [...lineItems];
     if (field === 'price') updated[index] = { ...updated[index], price: Number(value) };
     else if (field === 'name') updated[index] = { ...updated[index], name: value };
     setLineItems(updated);
-    const newTotal = updated.reduce((s, item) => s + item.price, 0);
-    setForm(f => ({ ...f, amount: String(newTotal) }));
+    setForm(f => ({ ...f, amount: String(updated.reduce((s, item) => s + item.price, 0)) }));
+  };
+
+  const handleDeductFrom = (id: string) => {
+    if (id === 'none') { setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' })); return; }
+    const r = incomingRows.find(x => x.id === id);
+    setForm(f => ({ ...f, deduct_from_id: id, deduct_from_name: r?.source || '' }));
+  };
+  const handleToBePaid = (id: string) => {
+    if (id === 'none') { setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' })); return; }
+    const r = outgoingRows.find(x => x.id === id);
+    setForm(f => ({ ...f, to_be_paid_id: id, to_be_paid_name: r?.category || '' }));
   };
 
   const handleConfirm = async () => {
@@ -119,6 +137,8 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
       category_id: form.category_id || null, category_name: form.category_name,
       date: form.date, amount: Number(finalAmount.toFixed(3)),
       payment_method: form.payment_method, notes: form.notes || null, receipt_image_url: receiptUrl,
+      deduct_from_id: form.deduct_from_id || null, deduct_from_name: form.deduct_from_name || null,
+      to_be_paid_id: form.to_be_paid_id || null, to_be_paid_name: form.to_be_paid_name || null,
     });
     onOpenChange(false); reset();
     toast.success('Transaction added from receipt!');
@@ -174,7 +194,6 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
               </div>
             )}
 
-            {/* Line Items - Editable */}
             {lineItems.length > 0 && (
               <div className="bg-muted/50 rounded-lg p-2 text-xs space-y-1 max-h-40 overflow-y-auto">
                 <p className="font-semibold text-foreground mb-1">Items:</p>
@@ -194,7 +213,7 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
             <div>
               <label className="text-sm font-medium text-foreground">Category</label>
               <Select value={form.category_id} onValueChange={handleCategoryChange}>
-                <SelectTrigger><SelectValue placeholder={form.category_name || "Select category"} /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder={form.category_name || 'Select category'} /></SelectTrigger>
                 <SelectContent>{categories.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}</SelectContent>
               </Select>
               {extracted?.category && (
@@ -232,6 +251,27 @@ export default function ReceiptScanner({ open, onOpenChange, categories, onSave 
                   <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium text-foreground">Deducting From <span className="text-xs text-muted-foreground">(optional)</span></label>
+              <Select value={form.deduct_from_id || 'none'} onValueChange={handleDeductFrom}>
+                <SelectTrigger><SelectValue placeholder="Select source" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— None —</SelectItem>
+                  {incomingRows.map(r => <SelectItem key={r.id} value={r.id}>{r.source} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-foreground">To Be Paid <span className="text-xs text-muted-foreground">(optional)</span></label>
+              <Select value={form.to_be_paid_id || 'none'} onValueChange={handleToBePaid}>
+                <SelectTrigger><SelectValue placeholder="Select outgoing" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— None —</SelectItem>
+                  {outgoingRows.map(r => <SelectItem key={r.id} value={r.id}>{r.category} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
 
             <div>

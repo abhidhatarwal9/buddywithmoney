@@ -32,6 +32,13 @@ PERSONALITY:
 - Give actionable tips
 - Be like a money-savvy friend
 
+BADGE AWARDS:
+You may award the user a NEW badge if their behavior clearly deserves it (e.g., consistent saving, paying off debt, sticking to budget, building emergency fund, etc.).
+To award one, append EXACTLY ONE line to your reply in this format on its own line:
+[BADGE: code|Name|emoji|short description]
+Example: [BADGE: debt_destroyer|Debt Destroyer|⚔️|Cleared a credit card balance this month]
+Only award when truly earned. Do NOT award generic badges already implied (good_budgeter, great_saver, super_saver, investor, diversified, emergency_ready, income_tracker, frugal) — those are auto-awarded.
+
 Use the currency: ${currency}. Here's their current financial snapshot:\n${financialContext}`;
 
     const allMessages = [

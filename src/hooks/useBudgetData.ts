@@ -9,6 +9,13 @@ export interface SalaryBudget {
   sort_order: number;
   month: number;
   year: number;
+  is_default?: boolean;
+}
+
+export interface PersonOwed {
+  id: string;
+  name: string;
+  amount: number;
 }
 
 export interface IncomingRow {
@@ -18,6 +25,9 @@ export interface IncomingRow {
   sort_order: number;
   month: number;
   year: number;
+  is_default?: boolean;
+  kind?: string; // 'standard' | 'bank' | 'from_others'
+  people?: PersonOwed[];
 }
 
 export interface OutgoingRow {
@@ -27,6 +37,8 @@ export interface OutgoingRow {
   sort_order: number;
   month: number;
   year: number;
+  is_default?: boolean;
+  kind?: string; // 'standard' | 'credit_card'
 }
 
 export interface Transaction {
@@ -37,10 +49,33 @@ export interface Transaction {
   amount: number;
   payment_method: string;
   notes: string | null;
+  deduct_from_id?: string | null;
+  deduct_from_name?: string | null;
+  to_be_paid_id?: string | null;
+  to_be_paid_name?: string | null;
+  receipt_image_url?: string | null;
 }
 
-const DEFAULT_BUDGET_ROWS = ['PF', 'SIP', 'Rent', 'Light Bill'];
-const DEFAULT_INCOMING_ROWS = ['Account Balance', 'Account Balance', 'Account Balance', 'From Parents'];
+const DEFAULT_BUDGET_ROWS = [
+  { source: 'Rent' },
+  { source: 'Electricity Bill' },
+  { source: 'PF' },
+  { source: 'Investment' },
+  { source: 'Transportation' },
+  { source: 'Food' },
+];
+
+const DEFAULT_INCOMING_ROWS = [
+  { source: 'Bank Account 1', kind: 'bank' },
+  { source: 'Bank Account 2', kind: 'bank' },
+  { source: 'Bank Account 3', kind: 'bank' },
+  { source: 'From Others', kind: 'from_others' },
+];
+
+const DEFAULT_OUTGOING_ROWS = [
+  { category: 'Credit Card 1', kind: 'credit_card' },
+  { category: 'Credit Card 2', kind: 'credit_card' },
+];
 
 export function useSalaryBudget(month?: number, year?: number) {
   const { user } = useAuth();
@@ -52,15 +87,11 @@ export function useSalaryBudget(month?: number, year?: number) {
     queryKey: ['salary_budget', user?.id, m, y],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('salary_budget')
-        .select('*')
-        .eq('month', m)
-        .eq('year', y)
-        .order('sort_order');
+        .from('salary_budget').select('*').eq('month', m).eq('year', y).order('sort_order');
       if (error) throw error;
       if (data.length === 0 && user) {
-        const rows = DEFAULT_BUDGET_ROWS.map((source, i) => ({
-          user_id: user.id, source, planned: 0, sort_order: i, month: m, year: y,
+        const rows = DEFAULT_BUDGET_ROWS.map((r, i) => ({
+          user_id: user.id, source: r.source, planned: 0, sort_order: i, month: m, year: y, is_default: true,
         }));
         const { data: inserted, error: insertError } = await supabase.from('salary_budget').insert(rows).select();
         if (insertError) throw insertError;
@@ -107,14 +138,29 @@ export function useIncoming(month?: number, year?: number) {
       const { data, error } = await supabase.from('incoming').select('*').eq('month', m).eq('year', y).order('sort_order');
       if (error) throw error;
       if (data.length === 0 && user) {
-        const rows = DEFAULT_INCOMING_ROWS.map((source, i) => ({
-          user_id: user.id, source, amount: 0, sort_order: i, month: m, year: y,
+        // Seed defaults. For "From Others", carry forward people list from previous month.
+        const prevM = m === 1 ? 12 : m - 1;
+        const prevY = m === 1 ? y - 1 : y;
+        const { data: prev } = await supabase.from('incoming').select('*').eq('month', prevM).eq('year', prevY).eq('kind', 'from_others');
+        const carriedPeople = (prev && prev.length > 0) ? (prev[0] as any).people || [] : [];
+        const carriedPeopleTotal = (carriedPeople as PersonOwed[]).reduce((s, p) => s + Number(p.amount || 0), 0);
+
+        const rows = DEFAULT_INCOMING_ROWS.map((r, i) => ({
+          user_id: user.id,
+          source: r.source,
+          amount: r.kind === 'from_others' ? carriedPeopleTotal : 0,
+          sort_order: i,
+          month: m,
+          year: y,
+          is_default: true,
+          kind: r.kind,
+          people: r.kind === 'from_others' ? carriedPeople : [],
         }));
         const { data: inserted, error: insertError } = await supabase.from('incoming').insert(rows).select();
         if (insertError) throw insertError;
-        return inserted as IncomingRow[];
+        return inserted as unknown as IncomingRow[];
       }
-      return data as IncomingRow[];
+      return data as unknown as IncomingRow[];
     },
     enabled: !!user,
   });
@@ -122,7 +168,9 @@ export function useIncoming(month?: number, year?: number) {
   const upsert = useMutation({
     mutationFn: async (row: Partial<IncomingRow> & { id?: string }) => {
       if (row.id) {
-        const { error } = await supabase.from('incoming').update({ source: row.source, amount: row.amount }).eq('id', row.id);
+        const update: any = { source: row.source, amount: row.amount };
+        if (row.people !== undefined) update.people = row.people;
+        const { error } = await supabase.from('incoming').update(update).eq('id', row.id);
         if (error) throw error;
       } else {
         const { error } = await supabase.from('incoming').insert({ user_id: user!.id, source: row.source || 'New Source', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y });
@@ -154,6 +202,14 @@ export function useOutgoing(month?: number, year?: number) {
     queryFn: async () => {
       const { data, error } = await supabase.from('outgoing').select('*').eq('month', m).eq('year', y).order('sort_order');
       if (error) throw error;
+      if (data.length === 0 && user) {
+        const rows = DEFAULT_OUTGOING_ROWS.map((r, i) => ({
+          user_id: user.id, category: r.category, amount: 0, sort_order: i, month: m, year: y, is_default: true, kind: r.kind,
+        }));
+        const { data: inserted, error: insertError } = await supabase.from('outgoing').insert(rows).select();
+        if (insertError) throw insertError;
+        return inserted as OutgoingRow[];
+      }
       return data as OutgoingRow[];
     },
     enabled: !!user,
@@ -195,40 +251,77 @@ export function useTransactions(month?: number, year?: number) {
       const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
       const endDate = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
       const { data, error } = await supabase
-        .from('transactions')
-        .select('*')
-        .gte('date', startDate)
-        .lt('date', endDate)
-        .order('date', { ascending: false });
+        .from('transactions').select('*').gte('date', startDate).lt('date', endDate).order('date', { ascending: false });
       if (error) throw error;
       return data as Transaction[];
     },
     enabled: !!user,
   });
 
+  // Apply linked-row side effects (deduct from incoming, add to outgoing)
+  const applyLinks = async (deductFromId: string | null | undefined, toBePaidId: string | null | undefined, amount: number, sign: 1 | -1) => {
+    if (deductFromId) {
+      const { data: row } = await supabase.from('incoming').select('amount').eq('id', deductFromId).maybeSingle();
+      if (row) {
+        const newAmt = Number(row.amount) - sign * amount;
+        await supabase.from('incoming').update({ amount: newAmt }).eq('id', deductFromId);
+      }
+    }
+    if (toBePaidId) {
+      const { data: row } = await supabase.from('outgoing').select('amount').eq('id', toBePaidId).maybeSingle();
+      if (row) {
+        const newAmt = Number(row.amount) + sign * amount;
+        await supabase.from('outgoing').update({ amount: newAmt }).eq('id', toBePaidId);
+      }
+    }
+  };
+
   const add = useMutation({
     mutationFn: async (row: Omit<Transaction, 'id'>) => {
       const { error } = await supabase.from('transactions').insert({ ...row, user_id: user!.id });
       if (error) throw error;
+      await applyLinks(row.deduct_from_id, row.to_be_paid_id, Number(row.amount), 1);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['incoming'] });
+      queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+    },
   });
 
   const update = useMutation({
     mutationFn: async (row: Transaction) => {
+      // Reverse old links, apply new
+      const { data: old } = await supabase.from('transactions').select('*').eq('id', row.id).maybeSingle();
+      if (old) {
+        await applyLinks((old as any).deduct_from_id, (old as any).to_be_paid_id, Number(old.amount), -1);
+      }
       const { id, ...rest } = row;
       const { error } = await supabase.from('transactions').update(rest).eq('id', id);
       if (error) throw error;
+      await applyLinks(row.deduct_from_id, row.to_be_paid_id, Number(row.amount), 1);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['incoming'] });
+      queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+    },
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const { data: old } = await supabase.from('transactions').select('*').eq('id', id).maybeSingle();
       const { error } = await supabase.from('transactions').delete().eq('id', id);
       if (error) throw error;
+      if (old) {
+        await applyLinks((old as any).deduct_from_id, (old as any).to_be_paid_id, Number(old.amount), -1);
+      }
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['incoming'] });
+      queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+    },
   });
 
   return { ...query, add, update, remove };

@@ -5,12 +5,11 @@ import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil, Copy } from 'lucide-react';
+import { Plus, Copy, ChevronRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
-import EditDialog from '@/components/EditDialog';
+import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 
 const SalaryBudgetPage = () => {
   const { month, year, label } = useMonthYear();
@@ -19,31 +18,23 @@ const SalaryBudgetPage = () => {
   const actualMap = useActualByCategory(transactions);
   const { formatAmount } = useCurrency();
   const { user } = useAuth();
-  const [editId, setEditId] = useState<string | null>(null);
-  const [editValues, setEditValues] = useState<Record<string, string>>({});
-  const [editCurrentValues, setEditCurrentValues] = useState<Record<string, string>>({});
-  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [detail, setDetail] = useState<EntryDetailValue | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
 
-  const startEdit = (id: string, source: string, planned: number) => {
-    setEditId(id);
-    setEditValues({ source, planned: String(planned) });
-    setEditCurrentValues({ source, planned: formatAmount(planned) });
+  const openRow = (row: any) => {
+    setActiveId(row.id);
+    setDetail({ id: row.id, name: row.source, amount: Number(row.planned) });
+    setDetailOpen(true);
   };
+  const openAdd = () => { setActiveId(null); setDetail({ name: '', amount: 0 }); setDetailOpen(true); };
 
-  const saveEdit = (values: Record<string, string>) => {
-    if (editId) {
-      upsert.mutate({ id: editId, source: values.source, planned: Number(values.planned) });
-      setEditId(null);
-    }
+  const handleSave = (next: EntryDetailValue) => {
+    if (next.id) upsert.mutate({ id: next.id, source: next.name, planned: next.amount });
+    else upsert.mutate({ source: next.name, planned: next.amount });
   };
-
-  const handleAdd = (values: Record<string, string>) => {
-    upsert.mutate({ source: values.source, planned: Number(values.planned) });
-  };
-
-  const confirmDelete = () => { if (deleteId) { remove.mutate(deleteId); setDeleteId(null); } };
+  const handleDelete = () => { if (activeId) remove.mutate(activeId); };
 
   const copyFromLastMonth = async () => {
     if (!user) return;
@@ -61,10 +52,7 @@ const SalaryBudgetPage = () => {
     }));
     const { error } = await supabase.from('salary_budget').insert(newRows);
     if (error) toast.error('Failed to copy budget');
-    else {
-      toast.success('Budget copied from last month!');
-      window.location.reload();
-    }
+    else { toast.success('Budget copied from last month!'); window.location.reload(); }
     setCopying(false);
   };
 
@@ -84,83 +72,51 @@ const SalaryBudgetPage = () => {
           <Button size="sm" variant="outline" onClick={copyFromLastMonth} disabled={copying} className="gap-1">
             <Copy className="w-3 h-3" /><span className="text-xs">Copy Last</span>
           </Button>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
+          <Button size="sm" onClick={openAdd}>
             <Plus className="w-4 h-4 mr-1" /> Add
           </Button>
         </div>
       </div>
 
       <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-blue-50/30 dark:to-blue-950/10">
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-primary/5">
-                  <th className="text-left p-3 font-medium text-muted-foreground">Source</th>
-                  <th className="text-right p-3 font-medium text-muted-foreground">Planned</th>
-                  <th className="text-right p-3 font-medium text-muted-foreground">Spent</th>
-                  <th className="text-right p-3 font-medium text-muted-foreground">Variance</th>
-                  <th className="p-3 w-24"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows?.map(row => {
-                  const actual = actualMap[row.source] || 0;
-                  const variance = Number(row.planned) - actual;
-                  return (
-                    <tr key={row.id} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
-                      <td className="p-3 font-medium text-foreground">{row.source}</td>
-                      <td className="p-3 text-right text-foreground">{formatAmount(Number(row.planned))}</td>
-                      <td className="p-3 text-right text-muted-foreground">{formatAmount(actual)}</td>
-                      <td className={`p-3 text-right font-medium ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(variance)}</td>
-                      <td className="p-2 flex gap-2">
-                        <button onClick={() => startEdit(row.id, row.source, Number(row.planned))} className="text-muted-foreground hover:text-foreground active:scale-90 transition-all"><Pencil className="w-5 h-5" /></button>
-                        <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive active:scale-90 transition-all"><Trash2 className="w-5 h-5" /></button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-primary/5 font-semibold">
-                  <td className="p-3 text-foreground">Total</td>
-                  <td className="p-3 text-right text-foreground">{formatAmount(totalPlanned)}</td>
-                  <td className="p-3 text-right text-muted-foreground">{formatAmount(totalActual)}</td>
-                  <td className={`p-3 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(totalPlanned - totalActual)}</td>
-                  <td></td>
-                </tr>
-              </tfoot>
-            </table>
+        <CardContent className="p-0 divide-y divide-border">
+          {rows?.map(row => {
+            const actual = actualMap[row.source] || 0;
+            const variance = Number(row.planned) - actual;
+            return (
+              <button
+                key={row.id}
+                onClick={() => openRow(row)}
+                className="w-full p-3 hover:bg-primary/5 transition-all duration-200 active:scale-[0.99] text-left"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-medium text-foreground flex-1 truncate">{row.source}</p>
+                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                </div>
+                <div className="grid grid-cols-3 gap-2 mt-1 text-xs">
+                  <div><span className="text-muted-foreground">Budget</span><p className="font-semibold text-foreground">{formatAmount(Number(row.planned))}</p></div>
+                  <div><span className="text-muted-foreground">Spent</span><p className="font-semibold text-foreground">{formatAmount(actual)}</p></div>
+                  <div><span className="text-muted-foreground">Variance</span><p className={`font-semibold ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(variance)}</p></div>
+                </div>
+              </button>
+            );
+          })}
+          <div className="grid grid-cols-3 gap-2 p-3 bg-primary/5 font-semibold text-xs">
+            <div><span className="text-muted-foreground">Total Budget</span><p className="text-foreground">{formatAmount(totalPlanned)}</p></div>
+            <div><span className="text-muted-foreground">Total Spent</span><p className="text-foreground">{formatAmount(totalActual)}</p></div>
+            <div><span className="text-muted-foreground">Variance</span><p className={`${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(totalPlanned - totalActual)}</p></div>
           </div>
         </CardContent>
       </Card>
 
-      <EditDialog
-        open={!!editId}
-        onOpenChange={() => setEditId(null)}
-        title="Edit Budget Category"
-        fields={[
-          { key: 'source', label: 'Category Name' },
-          { key: 'planned', label: 'Planned Amount', type: 'number' },
-        ]}
-        values={editValues}
-        currentValues={editCurrentValues}
-        onSave={saveEdit}
+      <EntryDetailDialog
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        kind="budget"
+        value={detail}
+        onSave={handleSave}
+        onDelete={activeId ? handleDelete : undefined}
       />
-
-      <EditDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        title="Add Budget Category"
-        fields={[
-          { key: 'source', label: 'Category Name', placeholder: 'e.g. Rent, Groceries' },
-          { key: 'planned', label: 'Planned Amount', type: 'number', placeholder: '0' },
-        ]}
-        values={{ source: '', planned: '' }}
-        onSave={handleAdd}
-      />
-
-      <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
     </div>
   );
 };

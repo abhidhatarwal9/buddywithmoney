@@ -4,10 +4,12 @@ import { Award } from 'lucide-react';
 
 export interface BadgeDef {
   id: string;
-  label: string;
+  label: string;     // emoji + name combined for display
   desc: string;
   detail: string;
   earned: boolean;
+  icon?: string;
+  name?: string;
 }
 
 interface Props {
@@ -31,7 +33,7 @@ export default function BadgesDialog({ open, onOpenChange, badges }: Props) {
           </DialogHeader>
           <div className="space-y-2 max-h-[60vh] overflow-y-auto">
             {badges.filter(b => b.earned).length === 0 && (
-              <p className="text-sm text-muted-foreground text-center py-4">No badges earned yet. Keep tracking your finances!</p>
+              <p className="text-sm text-muted-foreground text-center py-4">No badges earned yet. Keep tracking your finances and chat with Buddy AI!</p>
             )}
             {badges.map(b => (
               <button
@@ -54,8 +56,8 @@ export default function BadgesDialog({ open, onOpenChange, badges }: Props) {
       <Dialog open={!!selectedBadge} onOpenChange={() => setSelectedBadge(null)}>
         <DialogContent className="max-w-xs rounded-2xl bg-gradient-to-br from-card to-amber-500/10 border-0 shadow-2xl text-center">
           <div className="py-4 space-y-3">
-            <p className="text-4xl">{selectedBadge?.label.split(' ')[0]}</p>
-            <p className="text-lg font-bold text-foreground">{selectedBadge?.label.split(' ').slice(1).join(' ')}</p>
+            <p className="text-4xl">{selectedBadge?.icon || selectedBadge?.label.split(' ')[0]}</p>
+            <p className="text-lg font-bold text-foreground">{selectedBadge?.name || selectedBadge?.label.split(' ').slice(1).join(' ')}</p>
             <p className="text-sm text-muted-foreground">{selectedBadge?.detail}</p>
             {selectedBadge?.earned ? (
               <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-600">✓ Earned</span>
