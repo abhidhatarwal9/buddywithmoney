@@ -239,17 +239,30 @@ export function useOutgoing(month?: number, year?: number) {
   return { ...query, upsert, remove };
 }
 
-export function useTransactions(month?: number, year?: number) {
+function fmt(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Cycle-aware transactions hook.
+ * If `cycleStart`/`cycleEnd` provided, filter by those (inclusive start, exclusive end).
+ * Otherwise fall back to month/year calendar window.
+ */
+export function useTransactions(month?: number, year?: number, cycleStart?: Date, cycleEnd?: Date) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const m = month ?? new Date().getMonth() + 1;
   const y = year ?? new Date().getFullYear();
 
+  const startDate = cycleStart ? fmt(cycleStart) : `${y}-${String(m).padStart(2, '0')}-01`;
+  const endDate = cycleEnd ? fmt(cycleEnd) : (m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`);
+
   const query = useQuery({
-    queryKey: ['transactions', user?.id, m, y],
+    queryKey: ['transactions', user?.id, startDate, endDate],
     queryFn: async () => {
-      const startDate = `${y}-${String(m).padStart(2, '0')}-01`;
-      const endDate = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
       const { data, error } = await supabase
         .from('transactions').select('*').gte('date', startDate).lt('date', endDate).order('date', { ascending: false });
       if (error) throw error;
