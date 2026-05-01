@@ -16,8 +16,8 @@ import TransactionDetailDialog from '@/components/TransactionDetailDialog';
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
 
 const TransactionsPage = () => {
-  const { month, year, label } = useMonthYear();
-  const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year);
+  const { month, year, label, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
+  const { data: transactions, isLoading, add, update, remove } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const { data: categories } = useSalaryBudget(month, year);
   const { data: outgoingRows } = useOutgoing(month, year);
   const { data: incomingRows } = useIncoming(month, year);
@@ -147,8 +147,8 @@ const TransactionsPage = () => {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">Transactions</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
-        <button onClick={() => setShowFilters(!showFilters)} className="text-muted-foreground hover:text-foreground transition-all active:scale-90">
-          <Filter className="w-4 h-4" />
+        <button onClick={() => setShowFilters(!showFilters)} className="text-muted-foreground hover:text-foreground transition-all active:scale-90 p-1.5 rounded-full hover:bg-muted/50" title="Filters">
+          <Filter className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -294,7 +294,7 @@ const TransactionsPage = () => {
               </Select>
             </div>
             <div><label className="text-sm font-medium text-foreground">Date</label>
-              <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required />
+              <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required className="h-10" />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="col-span-2">
@@ -316,22 +316,22 @@ const TransactionsPage = () => {
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground">Deducting From <span className="text-xs text-muted-foreground">(reduces this incoming)</span></label>
+              <label className="text-sm font-medium text-foreground">Deducting From</label>
               <Select value={form.deduct_from_id || 'none'} onValueChange={handleDeductFrom}>
-                <SelectTrigger><SelectValue placeholder="Select source (optional)" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">— None —</SelectItem>
-                  {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                  {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div>
-              <label className="text-sm font-medium text-foreground">To Be Paid <span className="text-xs text-muted-foreground">(adds to this outgoing — optional)</span></label>
+              <label className="text-sm font-medium text-foreground">To Be Paid</label>
               <Select value={form.to_be_paid_id || 'none'} onValueChange={handleToBePaid}>
-                <SelectTrigger><SelectValue placeholder="Select outgoing (optional)" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">— None —</SelectItem>
-                  {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category} ({formatAmount(Number(r.amount))})</SelectItem>)}
+                  {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

@@ -40,7 +40,9 @@ export function useBadges() {
   const award = useMutation({
     mutationFn: async (badge: { code: string; name: string; description?: string; icon?: string; awarded_by?: string }) => {
       if (!user) return;
-      // Insert and ignore unique-violation duplicates
+      // Check existing first to prevent duplicates (unique constraint enforces it too)
+      const { data: existing } = await supabase.from('badges').select('id').eq('user_id', user.id).eq('code', badge.code).maybeSingle();
+      if (existing) return;
       const { error } = await supabase.from('badges').insert({
         user_id: user.id,
         code: badge.code,
@@ -49,7 +51,7 @@ export function useBadges() {
         icon: badge.icon || null,
         awarded_by: badge.awarded_by || 'system',
       });
-      if (error && !String(error.message).includes('duplicate')) throw error;
+      if (error && !String(error.message).toLowerCase().includes('duplicate') && !String(error.message).toLowerCase().includes('unique')) throw error;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['badges'] }),
   });
