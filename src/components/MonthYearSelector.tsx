@@ -1,4 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useMonthYear } from '@/contexts/MonthYearContext';
+import { Calendar, RefreshCw } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -15,29 +18,32 @@ interface MonthYearSelectorProps {
 const currentYear = new Date().getFullYear();
 const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
-const MonthYearSelector = ({ month, year, onMonthChange, onYearChange }: MonthYearSelectorProps) => (
-  <div className="flex gap-2">
-    <Select value={String(month)} onValueChange={v => onMonthChange(Number(v))}>
-      <SelectTrigger className="h-8 text-xs w-[120px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {MONTHS.map((m, i) => (
-          <SelectItem key={i} value={String(i + 1)}>{m}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-    <Select value={String(year)} onValueChange={v => onYearChange(Number(v))}>
-      <SelectTrigger className="h-8 text-xs w-[80px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {years.map(y => (
-          <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </div>
-);
+const MonthYearSelector = ({ month, year, onMonthChange, onYearChange }: MonthYearSelectorProps) => {
+  const { useCycle, setUseCycle, salaryDate, cycleLabel } = useMonthYear();
+  return (
+    <div className="flex flex-col gap-1.5 items-end">
+      <div className="flex gap-2">
+        <Select value={String(month)} onValueChange={v => onMonthChange(Number(v))}>
+          <SelectTrigger className="h-8 text-xs w-[120px] rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>{MONTHS.map((m, i) => (<SelectItem key={i} value={String(i + 1)}>{m}</SelectItem>))}</SelectContent>
+        </Select>
+        <Select value={String(year)} onValueChange={v => onYearChange(Number(v))}>
+          <SelectTrigger className="h-8 text-xs w-[80px] rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>{years.map(y => (<SelectItem key={y} value={String(y)}>{y}</SelectItem>))}</SelectContent>
+        </Select>
+      </div>
+      {salaryDate && (
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-primary/10 text-[10px]">
+          {useCycle ? <RefreshCw className="w-3 h-3 text-primary" /> : <Calendar className="w-3 h-3 text-primary" />}
+          <span className="text-foreground/80 font-medium">{useCycle ? 'Cycle' : 'Month'}</span>
+          <Switch checked={useCycle} onCheckedChange={setUseCycle} className="scale-75 -my-1" />
+        </div>
+      )}
+      {useCycle && salaryDate && (
+        <span className="text-[10px] text-muted-foreground">{cycleLabel}</span>
+      )}
+    </div>
+  );
+};
 
 export default MonthYearSelector;

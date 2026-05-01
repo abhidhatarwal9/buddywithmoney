@@ -12,9 +12,9 @@ import { toast } from 'sonner';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 
 const SalaryBudgetPage = () => {
-  const { month, year, label } = useMonthYear();
+  const { month, year, label, cycleStart, cycleEnd, useCycle, salaryDate } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
-  const { data: transactions } = useTransactions(month, year);
+  const { data: transactions } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const actualMap = useActualByCategory(transactions);
   const { formatAmount } = useCurrency();
   const { user } = useAuth();
@@ -69,42 +69,56 @@ const SalaryBudgetPage = () => {
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={copyFromLastMonth} disabled={copying} className="gap-1">
+          <Button size="sm" variant="outline" onClick={copyFromLastMonth} disabled={copying} className="gap-1 rounded-xl">
             <Copy className="w-3 h-3" /><span className="text-xs">Copy Last</span>
           </Button>
-          <Button size="sm" onClick={openAdd}>
+          <Button size="sm" onClick={openAdd} className="rounded-xl">
             <Plus className="w-4 h-4 mr-1" /> Add
           </Button>
         </div>
       </div>
 
-      <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-blue-50/30 dark:to-blue-950/10">
-        <CardContent className="p-0 divide-y divide-border">
-          {rows?.map(row => {
-            const actual = actualMap[row.source] || 0;
-            const variance = Number(row.planned) - actual;
-            return (
-              <button
-                key={row.id}
-                onClick={() => openRow(row)}
-                className="w-full p-3 hover:bg-primary/5 transition-all duration-200 active:scale-[0.99] text-left"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="font-medium text-foreground flex-1 truncate">{row.source}</p>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-1 text-xs">
-                  <div><span className="text-muted-foreground">Budget</span><p className="font-semibold text-foreground">{formatAmount(Number(row.planned))}</p></div>
-                  <div><span className="text-muted-foreground">Spent</span><p className="font-semibold text-foreground">{formatAmount(actual)}</p></div>
-                  <div><span className="text-muted-foreground">Variance</span><p className={`font-semibold ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(variance)}</p></div>
-                </div>
-              </button>
-            );
-          })}
-          <div className="grid grid-cols-3 gap-2 p-3 bg-primary/5 font-semibold text-xs">
-            <div><span className="text-muted-foreground">Total Budget</span><p className="text-foreground">{formatAmount(totalPlanned)}</p></div>
-            <div><span className="text-muted-foreground">Total Spent</span><p className="text-foreground">{formatAmount(totalActual)}</p></div>
-            <div><span className="text-muted-foreground">Variance</span><p className={`${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(totalPlanned - totalActual)}</p></div>
+      {/* Proper table layout */}
+      <Card className="border-0 shadow-md overflow-hidden bg-gradient-to-br from-card via-card to-blue-50/30 dark:to-blue-950/10 rounded-2xl">
+        <CardContent className="p-0">
+          {/* Table header */}
+          <div className="grid grid-cols-12 gap-2 px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground bg-primary/5 border-b border-border/60">
+            <div className="col-span-5">Category</div>
+            <div className="col-span-2 text-right">Budget</div>
+            <div className="col-span-2 text-right">Spent</div>
+            <div className="col-span-2 text-right">Variance</div>
+            <div className="col-span-1 text-right"></div>
+          </div>
+
+          <div className="divide-y divide-border/60">
+            {rows?.map(row => {
+              const actual = actualMap[row.source] || 0;
+              const variance = Number(row.planned) - actual;
+              return (
+                <button
+                  key={row.id}
+                  onClick={() => openRow(row)}
+                  className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-primary/5 transition-all duration-200 active:scale-[0.99] text-left items-center"
+                >
+                  <div className="col-span-5 min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">{row.source}</p>
+                  </div>
+                  <div className="col-span-2 text-right text-sm font-medium text-foreground">{formatAmount(Number(row.planned))}</div>
+                  <div className="col-span-2 text-right text-sm font-medium text-foreground">{formatAmount(actual)}</div>
+                  <div className={`col-span-2 text-right text-sm font-semibold ${variance < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(variance)}</div>
+                  <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Totals row */}
+          <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-primary/10 border-t border-border/60 text-sm font-bold">
+            <div className="col-span-5 text-foreground">Total</div>
+            <div className="col-span-2 text-right text-foreground">{formatAmount(totalPlanned)}</div>
+            <div className="col-span-2 text-right text-foreground">{formatAmount(totalActual)}</div>
+            <div className={`col-span-2 text-right ${totalPlanned - totalActual < 0 ? 'text-destructive' : 'text-emerald-500'}`}>{formatAmount(totalPlanned - totalActual)}</div>
+            <div className="col-span-1"></div>
           </div>
         </CardContent>
       </Card>

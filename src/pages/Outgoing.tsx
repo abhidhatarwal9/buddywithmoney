@@ -1,30 +1,34 @@
 import { useState } from 'react';
 import { useOutgoing } from '@/hooks/useBudgetData';
+import { useLedger } from '@/hooks/useLedger';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, ChevronRight } from 'lucide-react';
+import { Plus, ChevronRight, HandCoins } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
+import LedgerDialog from '@/components/LedgerDialog';
 
 const OutgoingPage = () => {
   const { month, year, label } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useOutgoing(month, year);
+  const borrowed = useLedger('borrowed');
   const { formatAmount } = useCurrency();
   const [detail, setDetail] = useState<EntryDetailValue | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
 
   const openRow = (row: any) => {
     setActiveId(row.id);
     setDetail({ id: row.id, name: row.category, amount: Number(row.amount) });
     setDetailOpen(true);
   };
-
-  const openAdd = () => {
+  const openAdd = () => { setActiveId(null); setDetail({ name: '', amount: 0 }); setDetailOpen(true); };
+  const openBorrowedVirtual = () => {
     setActiveId(null);
-    setDetail({ name: '', amount: 0 });
+    setDetail({ name: 'Borrowed', amount: borrowed.total, isLocked: true });
     setDetailOpen(true);
   };
 
@@ -32,10 +36,10 @@ const OutgoingPage = () => {
     if (next.id) upsert.mutate({ id: next.id, category: next.name, amount: next.amount });
     else upsert.mutate({ category: next.name, amount: next.amount });
   };
-
   const handleDelete = () => { if (activeId) remove.mutate(activeId); };
 
-  const total = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
+  const baseTotal = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
+  const total = baseTotal + borrowed.total;
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -46,27 +50,54 @@ const OutgoingPage = () => {
           <h1 className="text-2xl font-bold bg-gradient-to-r from-rose-500 to-orange-400 bg-clip-text text-transparent">Outgoing</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
-        <Button size="sm" onClick={openAdd}>
-          <Plus className="w-4 h-4 mr-1" /> Add
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => setLedgerOpen(true)} className="rounded-xl gap-1" title="Borrowed ledger">
+            <HandCoins className="w-4 h-4" /> Borrowed
+          </Button>
+          <Button size="sm" onClick={openAdd} className="rounded-xl"><Plus className="w-4 h-4 mr-1" /> Add</Button>
+        </div>
       </div>
 
-      <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-rose-50/30 dark:to-rose-950/10">
-        <CardContent className="p-0 divide-y divide-border">
-          {rows?.map(row => (
+      <Card className="border-0 shadow-md overflow-hidden bg-gradient-to-br from-card via-card to-rose-50/30 dark:to-rose-950/10 rounded-2xl">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-12 gap-2 px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground bg-rose-500/5 border-b border-border/60">
+            <div className="col-span-7">Category</div>
+            <div className="col-span-4 text-right">Amount</div>
+            <div className="col-span-1"></div>
+          </div>
+          <div className="divide-y divide-border/60">
+            {rows?.map(row => (
+              <button
+                key={row.id}
+                onClick={() => openRow(row)}
+                className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-rose-500/5 transition-all duration-200 active:scale-[0.99] text-left items-center"
+              >
+                <div className="col-span-7 min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">{row.category}</p>
+                </div>
+                <div className="col-span-4 text-right text-sm font-semibold text-foreground">{formatAmount(Number(row.amount))}</div>
+                <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
+              </button>
+            ))}
             <button
-              key={row.id}
-              onClick={() => openRow(row)}
-              className="w-full flex items-center justify-between p-3 hover:bg-rose-500/5 transition-all duration-200 active:scale-[0.99] text-left"
+              onClick={openBorrowedVirtual}
+              className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-rose-500/10 transition-all duration-200 active:scale-[0.99] text-left items-center bg-rose-500/5"
             >
-              <p className="font-medium text-foreground flex-1 truncate">{row.category}</p>
-              <span className="font-semibold text-foreground mr-2">{formatAmount(Number(row.amount))}</span>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              <div className="col-span-7 min-w-0 flex items-center gap-2">
+                <HandCoins className="w-4 h-4 text-rose-500 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">Borrowed</p>
+                  <p className="text-[10px] text-muted-foreground">Auto from ledger</p>
+                </div>
+              </div>
+              <div className="col-span-4 text-right text-sm font-semibold text-rose-600">{formatAmount(borrowed.total)}</div>
+              <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
             </button>
-          ))}
-          <div className="flex justify-between p-3 bg-rose-500/5 font-semibold">
-            <span className="text-foreground">Total</span>
-            <span className="text-foreground">{formatAmount(total)}</span>
+          </div>
+          <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-rose-500/10 border-t border-border/60 text-sm font-bold">
+            <div className="col-span-7 text-foreground">Total</div>
+            <div className="col-span-4 text-right text-foreground">{formatAmount(total)}</div>
+            <div className="col-span-1"></div>
           </div>
         </CardContent>
       </Card>
@@ -79,6 +110,7 @@ const OutgoingPage = () => {
         onSave={handleSave}
         onDelete={activeId ? handleDelete : undefined}
       />
+      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="borrowed" />
     </div>
   );
 };
