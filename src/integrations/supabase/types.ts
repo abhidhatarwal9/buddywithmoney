@@ -92,6 +92,45 @@ export type Database = {
         }
         Relationships: []
       }
+      ledger_entries: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          id: string
+          is_settled: boolean
+          ledger_type: string
+          notes: string | null
+          person_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          date?: string
+          id?: string
+          is_settled?: boolean
+          ledger_type: string
+          notes?: string | null
+          person_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          id?: string
+          is_settled?: boolean
+          ledger_type?: string
+          notes?: string | null
+          person_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       outgoing: {
         Row: {
           amount: number
