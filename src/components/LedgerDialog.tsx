@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Plus, Trash2, Pencil, Save, X, CheckCircle2, Circle } from 'lucide-react';
+import { useCurrency } from '@/contexts/CurrencyContext';
+import { useLedger, type LedgerEntry } from '@/hooks/useLedger';
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  type: 'borrowed' | 'lended';
+}
+
+export default function LedgerDialog({ open, onOpenChange, type }: Props) {
+  const { formatAmount, currency } = useCurrency();
+  const ledger = useLedger(type);
+  const [editing, setEditing] = useState<LedgerEntry | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ person_name: '', amount: '', date: new Date().toISOString().split('T')[0], notes: '' });
+
+  const reset = () => { setForm({ person_name: '', amount: '', date: new Date().toISOString().split('T')[0], notes: '' }); setEditing(null); setAdding(false); };
+
+  const handleSave = () => {
+    const payload = { person_name: form.person_name.trim(), amount: Number(form.amount), date: form.date, notes: form.notes || null };
+    if (!payload.person_name || !payload.amount) return;
+    if (editing) ledger.update.mutate({ id: editing.id, ...payload });
+    else ledger.add.mutate(payload);
+    reset();
+  };
+
+  const startEdit = (e: LedgerEntry) => {
+    setEditing(e);
+    setAdding(true);
+    setForm({ person_name: e.person_name, amount: String(e.amount), date: e.date, notes: e.notes || '' });
+  };
+
+  const isLended = type === 'lended';
+  const title = isLended ? 'Lended' : 'Borrowed';
+  const grad = isLended ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
+  const bg = isLended ? 'from-emerald-500/10 via-card to-teal-500/10' : 'from-rose-500/10 via-card to-orange-500/10';
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+      <DialogContent className={`max-w-md max-h-[88svh] overflow-y-auto rounded-3xl border-0 shadow-2xl backdrop-blur-2xl bg-gradient-to-br ${bg} animate-scale-in`}>
+        <DialogHeader>
+          <DialogTitle className={`text-xl font-bold bg-gradient-to-r ${grad} bg-clip-text text-transparent`}>
+            {title} Ledger
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          {!adding && (
+            <Button onClick={() => setAdding(true)} className="w-full rounded-xl gap-2 transition-all duration-300 active:scale-95">
+              <Plus className="w-4 h-4" /> Add {title} Entry
+            </Button>
+          )}
+
+          {adding && (
+            <div className="rounded-2xl bg-background/70 backdrop-blur-md p-3 space-y-2 animate-fade-in">
+              <Input placeholder="Person name" value={form.person_name} onChange={e => setForm(f => ({ ...f, person_name: e.target.value }))} className="h-9 rounded-lg" />
+              <div className="grid grid-cols-2 gap-2">
+                <Input type="number" step="0.001" placeholder={`Amount (${currency.symbol})`} value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="h-9 rounded-lg" />
+                <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className="h-9 rounded-lg" />
+              </div>
+              <Input placeholder="Notes (optional)" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-9 rounded-lg" />
+              <div className="flex gap-2">
+                <Button onClick={handleSave} className="flex-1 rounded-lg gap-2"><Save className="w-4 h-4" /> {editing ? 'Update' : 'Save'}</Button>
+                <Button variant="outline" onClick={reset} className="rounded-lg"><X className="w-4 h-4" /></Button>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-2xl bg-background/60 overflow-hidden">
+            <div className="grid grid-cols-12 gap-2 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground bg-background/40">
+              <div className="col-span-4">Person</div>
+              <div className="col-span-3 text-right">Amount</div>
+              <div className="col-span-3">Date</div>
+              <div className="col-span-2 text-right">•••</div>
+            </div>
+            {(ledger.data || []).length === 0 && (
+              <p className="text-xs text-muted-foreground text-center py-4">No entries yet.</p>
+            )}
+            <div className="divide-y divide-border/50 max-h-64 overflow-y-auto">
+              {(ledger.data || []).map(e => (
+                <div key={e.id} className={`grid grid-cols-12 gap-2 px-3 py-2 items-center text-xs ${e.is_settled ? 'opacity-50 line-through' : ''}`}>
+                  <div className="col-span-4 truncate">
+                    <p className="font-medium text-foreground truncate">{e.person_name}</p>
+                    {e.notes && <p className="text-[10px] text-muted-foreground truncate">{e.notes}</p>}
+                  </div>
+                  <div className={`col-span-3 text-right font-semibold ${isLended ? 'text-emerald-600' : 'text-rose-600'}`}>{formatAmount(Number(e.amount))}</div>
+                  <div className="col-span-3 text-muted-foreground">{e.date}</div>
+                  <div className="col-span-2 flex justify-end gap-1">
+                    <button onClick={() => ledger.update.mutate({ id: e.id, is_settled: !e.is_settled })} className="text-muted-foreground hover:text-emerald-600 active:scale-90 transition-all" title={e.is_settled ? 'Unsettle' : 'Mark settled'}>
+                      {e.is_settled ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
+                    </button>
+                    <button onClick={() => startEdit(e)} className="text-muted-foreground hover:text-foreground active:scale-90 transition-all"><Pencil className="w-4 h-4" /></button>
+                    <button onClick={() => ledger.remove.mutate(e.id)} className="text-muted-foreground hover:text-destructive active:scale-90 transition-all"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-background/40 text-sm font-bold border-t border-border/60">
+              <div className="col-span-7">Total Outstanding</div>
+              <div className={`col-span-5 text-right ${isLended ? 'text-emerald-600' : 'text-rose-600'}`}>{formatAmount(ledger.total)}</div>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

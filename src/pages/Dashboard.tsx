@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
+import { useLedger } from '@/hooks/useLedger';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,6 +22,15 @@ const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'crypto': 'Crypto', 'bitcoin': 'Crypto',
 };
 
+// Categories considered "good spending" — won't be roasted by AI/alerts
+const GOOD_SPENDING = new Set([
+  'pf', 'provident fund', 'epf', 'sip', 'mutual fund', 'mutual funds',
+  'stocks', 'stock', 'shares', 'fd', 'fixed deposit', 'crypto',
+  'investment', 'investments', 'health', 'medical', 'insurance',
+  'education', 'books', 'learning', 'rent', 'electricity bill', 'utilities',
+  'emergency fund', 'donation', 'charity', 'gym', 'fitness',
+]);
+
 function detectSavingsFromTransactions(transactions: any[] | undefined): Record<string, number> {
   const map: Record<string, number> = {};
   if (!transactions) return map;
@@ -33,16 +43,18 @@ function detectSavingsFromTransactions(transactions: any[] | undefined): Record<
 }
 
 const Dashboard = () => {
-  const { month, year, setMonth, setYear } = useMonthYear();
+  const { month, year, setMonth, setYear, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { formatAmount } = useCurrency();
   const [hideAmounts, setHideAmounts] = useState(false);
 
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
   const outgoing = useOutgoing(month, year);
-  const transactions = useTransactions(month, year);
+  const transactions = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
+  const lended = useLedger('lended');
+  const borrowed = useLedger('borrowed');
   const actualMap = useActualByCategory(transactions.data);
 
   const prevMonth = month === 1 ? 12 : month - 1;
@@ -53,11 +65,11 @@ const Dashboard = () => {
 
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
-  const totalIncoming = incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const totalOutgoing = outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const remaining = totalIncoming - totalOutgoing;
+  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + lended.total;
+  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + borrowed.total;
+  const remainingBalance = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
-  const moneyCanSpend = remaining - totalVariance;
+  const moneyCanSpend = remainingBalance - totalVariance;
 
   const manualSavingsByType: Record<string, number> = {};
   savings.data?.forEach(s => {
@@ -78,10 +90,15 @@ const Dashboard = () => {
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
   const alerts: string[] = [];
   if (prevTotalSavings > 0 && totalSavings < prevTotalSavings) alerts.push('You saved less this month than last month.');
-  overBudgetCategories.forEach(r => alerts.push(`You crossed your budget in ${r.source}.`));
+  overBudgetCategories.forEach(r => {
+    // Only alert for non-good categories
+    if (!GOOD_SPENDING.has(r.source.toLowerCase())) {
+      alerts.push(`You crossed your budget in ${r.source}.`);
+    }
+  });
   Object.entries(actualMap).forEach(([cat, amount]) => {
     const prev = prevActualMap[cat] || 0;
-    if (prev > 0 && amount > prev * 1.2) {
+    if (prev > 0 && amount > prev * 1.2 && !GOOD_SPENDING.has(cat.toLowerCase())) {
       alerts.push(`Your ${cat} spending increased by ${Math.round(((amount - prev) / prev) * 100)}%.`);
     }
   });
@@ -98,15 +115,24 @@ const Dashboard = () => {
 
   const totalExpenses = categoryData.reduce((s, d) => s + d.value, 0);
 
-  // Financial context for AI
-  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining: ${formatAmount(remaining)}, Total Budget: ${formatAmount(totalPlanned)}, Total Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%. Categories: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}. Alerts: ${alerts.join('; ') || 'None'}.`;
+  // Categorize spending into "good" vs "discretionary" for AI
+  const goodSpendingTotal = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).reduce((s, [, v]) => s + v, 0);
+  const discretionarySpending = totalActual - goodSpendingTotal;
+  const goodSpendingList = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ') || 'none';
 
+  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
+GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling ${formatAmount(goodSpendingTotal)}: ${goodSpendingList}.
+Discretionary spending (food, shopping, entertainment etc.): ${formatAmount(discretionarySpending)}.
+All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
+Alerts: ${alerts.join('; ') || 'None'}.`;
+
+  // Cards in the requested order
   const stats = [
     { label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
+    { label: 'Planned Budget', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false },
     { label: 'Outgoing Balance', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive', hideable: true },
-    { label: 'Remaining Balance', value: remaining, icon: Wallet, color: remaining >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
-    { label: 'Budget Planned', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false },
     { label: 'Budget Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false },
+    { label: 'Balance Remaining', value: remainingBalance, icon: Wallet, color: remainingBalance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
     { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
   ];
 
@@ -114,21 +140,20 @@ const Dashboard = () => {
   const earnedBadges = badges.data || [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5 animate-float-up">
+      <div className="flex items-start justify-between gap-2">
         <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
         <div className="flex items-center gap-2">
-          <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-1">
+          <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-1 active:scale-90">
             {hideAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
           <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger-children">
         {stats.map(({ label, value, icon: Icon, color, hideable }) => (
-          <Card key={label} className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/30 transition-all duration-300 hover:shadow-md active:scale-[0.98]">
+          <Card key={label} className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/30 transition-all duration-300 hover:shadow-md active:scale-[0.98] press-soft rounded-2xl">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={`w-4 h-4 ${color}`} />
@@ -140,86 +165,67 @@ const Dashboard = () => {
         ))}
       </div>
 
-      {/* Money You Can Spend + Emergency Fund */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99]">
+        <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-                <Banknote className="w-5 h-5 text-emerald-500" />
-              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Banknote className="w-5 h-5 text-emerald-500" /></div>
               <div>
                 <p className="text-xs text-muted-foreground">Money You Can Spend</p>
-                <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>
-                  {formatAmount(moneyCanSpend)}
-                </p>
+                <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>{formatAmount(moneyCanSpend)}</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99]">
+        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
           <CardContent className="p-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
-                <Shield className="w-5 h-5 text-indigo-500" />
-              </div>
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center"><Shield className="w-5 h-5 text-indigo-500" /></div>
               <div className="flex-1">
                 <div className="flex items-center justify-between">
                   <p className="text-xs text-muted-foreground">Emergency Fund</p>
-                  <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-0.5">
+                  <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-0.5 active:scale-90">
                     {hideAmounts ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
                   </button>
                 </div>
-                <p className="text-2xl font-bold text-indigo-500">
-                  {hideAmounts ? '••••••' : formatAmount(emergencyFund)}
-                </p>
+                <p className="text-2xl font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Smart Alerts */}
       {alerts.length > 0 && (
-        <Card className="border-destructive/30 bg-destructive/5 transition-all duration-300">
+        <Card className="border-destructive/30 bg-destructive/5 transition-all duration-300 animate-fade-in rounded-2xl">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="w-4 h-4 text-destructive" />
               <span className="text-sm font-semibold text-destructive">Smart Alerts</span>
             </div>
-            {alerts.map((a, i) => (
-              <p key={i} className="text-sm text-muted-foreground">⚠️ {a}</p>
-            ))}
+            {alerts.map((a, i) => (<p key={i} className="text-sm text-muted-foreground">⚠️ {a}</p>))}
           </CardContent>
         </Card>
       )}
 
-      {/* Financial Health */}
       {totalPlanned > 0 && (
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 transition-all duration-300 hover:shadow-md">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-3"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
-            <div>
-              <p className="text-xs text-muted-foreground">Savings Rate (of Total Budget)</p>
-              <p className={`text-lg font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">Savings Rate (of Total Budget)</p>
+            <p className={`text-lg font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
+            </p>
           </CardContent>
         </Card>
       )}
 
-      {/* Savings & Expense charts - TOTAL + PIE ONLY */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {savingsPieData.length > 0 && (
-          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 transition-all duration-300 hover:shadow-md">
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 rounded-2xl">
             <CardContent className="p-4">
-              <div className="flex items-center gap-2 mb-3">
-                <PiggyBank className="w-4 h-4 text-teal-500" />
-                <span className="text-sm font-semibold text-foreground">Savings & Investments</span>
-              </div>
+              <div className="flex items-center gap-2 mb-3"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-sm font-semibold text-foreground">Savings & Investments</span></div>
               <div className="bg-teal-500/10 rounded-lg p-2 mb-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-foreground">Total Invested</span>
@@ -239,11 +245,9 @@ const Dashboard = () => {
         )}
 
         {categoryData.length > 0 && (
-          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 transition-all duration-300 hover:shadow-md">
+          <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 rounded-2xl">
             <CardContent className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-sm font-semibold text-foreground">Expense by Category</p>
-              </div>
+              <p className="text-sm font-semibold text-foreground mb-3">Expense by Category</p>
               <div className="bg-destructive/10 rounded-lg p-2 mb-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-foreground">Total Expenses</span>
@@ -263,9 +267,8 @@ const Dashboard = () => {
         )}
       </div>
 
-      {/* Planned vs Spent */}
       {barData.length > 0 && (
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 transition-all duration-300 hover:shadow-md">
+        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 rounded-2xl">
           <CardContent className="p-4">
             <p className="text-sm font-semibold mb-3 text-foreground">Planned vs Spent</p>
             <ResponsiveContainer width="100%" height={250}>
@@ -281,11 +284,9 @@ const Dashboard = () => {
         </Card>
       )}
 
-      {/* Buddy AI */}
       <BuddyAI financialContext={financialContext} />
 
-      {/* Earned Badges */}
-      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 transition-all duration-300 hover:shadow-md">
+      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 rounded-2xl">
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-3">
             <Award className="w-4 h-4 text-amber-500" />

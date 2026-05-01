@@ -38,11 +38,11 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { month, year } = useMonthYear();
+  const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
   const outgoing = useOutgoing(month, year);
-  const transactions = useTransactions(month, year);
+  const transactions = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
   const actualMap = useActualByCategory(transactions.data);
