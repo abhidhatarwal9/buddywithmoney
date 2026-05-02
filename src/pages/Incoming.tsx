@@ -36,6 +36,9 @@ const IncomingPage = () => {
   };
 
   const handleSave = (next: EntryDetailValue) => {
+    const nameLower = next.name.trim().toLowerCase();
+    const dup = (rows || []).some(r => r.id !== next.id && r.source.trim().toLowerCase() === nameLower);
+    if (dup) { toast.error(`A source named "${next.name}" already exists.`); return; }
     if (next.id) upsert.mutate({ id: next.id, source: next.name, amount: next.amount, people: next.people });
     else upsert.mutate({ source: next.name, amount: next.amount });
   };
