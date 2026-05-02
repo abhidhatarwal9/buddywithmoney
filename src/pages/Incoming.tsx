@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, ChevronRight, HandCoins } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import LedgerDialog from '@/components/LedgerDialog';
+import { toast } from 'sonner';
 
 const IncomingPage = () => {
   const { month, year, label } = useMonthYear();
