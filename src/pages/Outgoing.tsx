@@ -116,7 +116,7 @@ const OutgoingPage = () => {
         onSave={handleSave}
         onDelete={activeId ? handleDelete : undefined}
       />
-      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="borrowed" />
+      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="borrowed" windowStart={winStart} windowEnd={winEnd} monthLabel={label} />
     </div>
   );
 };
