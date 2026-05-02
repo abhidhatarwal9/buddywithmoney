@@ -37,6 +37,7 @@ const SavingsPage = () => {
 
   const reset = () => { setForm({ type: 'SIP', name: '', amount_invested: '', notes: '' }); setEditing(null); };
   const openAdd = () => { reset(); setAddOpen(true); };
+  const openAddEmergency = () => { reset(); setForm(f => ({ ...f, type: 'Emergency Fund', name: 'Emergency Fund' })); setAddOpen(true); };
   const openEdit = (s: Savings) => {
     setEditing(s);
     setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), notes: s.notes || '' });
