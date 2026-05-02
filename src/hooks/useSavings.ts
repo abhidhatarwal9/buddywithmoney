@@ -37,6 +37,11 @@ export function useSavings(month?: number, year?: number) {
     enabled: !!user,
   });
 
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['savings'] });
+    queryClient.invalidateQueries({ queryKey: ['savings_all'] });
+  };
+
   const add = useMutation({
     mutationFn: async (row: Omit<Savings, 'id' | 'sort_order'>) => {
       const { error } = await supabase.from('savings').insert({
@@ -44,7 +49,7 @@ export function useSavings(month?: number, year?: number) {
       });
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['savings'] }),
+    onSuccess: invalidate,
   });
 
   const update = useMutation({
@@ -53,7 +58,7 @@ export function useSavings(month?: number, year?: number) {
       const { error } = await supabase.from('savings').update(rest).eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['savings'] }),
+    onSuccess: invalidate,
   });
 
   const remove = useMutation({
@@ -61,7 +66,7 @@ export function useSavings(month?: number, year?: number) {
       const { error } = await supabase.from('savings').delete().eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['savings'] }),
+    onSuccess: invalidate,
   });
 
   return { ...query, add, update, remove };
