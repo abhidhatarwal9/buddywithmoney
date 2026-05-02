@@ -29,13 +29,13 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <CurrencyProvider>
-      <MonthYearProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <AuthProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <CurrencyProvider>
+          <MonthYearProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Sonner />
               <Routes>
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
@@ -48,11 +48,11 @@ const App = () => (
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
-            </AuthProvider>
-          </BrowserRouter>
-        </TooltipProvider>
-      </MonthYearProvider>
-    </CurrencyProvider>
+            </TooltipProvider>
+          </MonthYearProvider>
+        </CurrencyProvider>
+      </AuthProvider>
+    </BrowserRouter>
   </QueryClientProvider>
 );
 
