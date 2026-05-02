@@ -53,8 +53,10 @@ const Dashboard = () => {
   const transactions = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
-  const lended = useLedger('lended');
-  const borrowed = useLedger('borrowed');
+  const dashWinStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const dashWinEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const lended = useLedger('lended', dashWinStart, dashWinEnd);
+  const borrowed = useLedger('borrowed', dashWinStart, dashWinEnd);
   const actualMap = useActualByCategory(transactions.data);
 
   const prevMonth = month === 1 ? 12 : month - 1;
@@ -120,7 +122,18 @@ const Dashboard = () => {
   const discretionarySpending = totalActual - goodSpendingTotal;
   const goodSpendingList = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ') || 'none';
 
+  // Cycle / time-of-month context for AI
+  const today = new Date();
+  const msInDay = 86400000;
+  const cycleStartDate = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const cycleEndDate = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const totalCycleDays = Math.max(1, Math.round((cycleEndDate.getTime() - cycleStartDate.getTime()) / msInDay));
+  const daysElapsed = Math.max(0, Math.min(totalCycleDays, Math.round((today.getTime() - cycleStartDate.getTime()) / msInDay)));
+  const daysRemaining = Math.max(0, totalCycleDays - daysElapsed);
+  const dailySafeSpend = daysRemaining > 0 ? remainingBalance / daysRemaining : 0;
+
   const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
+CYCLE INFO: ${useCycle && salaryDate ? `Salary cycle (day ${salaryDate} of month). ` : 'Calendar month. '}Cycle length: ${totalCycleDays} days. Days elapsed: ${daysElapsed}. Days remaining until next salary/cycle: ${daysRemaining}. Safe daily spend remaining: ${formatAmount(dailySafeSpend)}/day.
 GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling ${formatAmount(goodSpendingTotal)}: ${goodSpendingList}.
 Discretionary spending (food, shopping, entertainment etc.): ${formatAmount(discretionarySpending)}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
@@ -141,14 +154,18 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
 
   return (
     <div className="space-y-5 animate-float-up">
-      <div className="flex items-start justify-between gap-2">
-        <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-1 active:scale-90">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="text-2xl font-bold text-foreground truncate">Dashboard</h1>
+          <button
+            onClick={() => setHideAmounts(!hideAmounts)}
+            className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all active:scale-90"
+            title={hideAmounts ? 'Show amounts' : 'Hide amounts'}
+          >
             {hideAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           </button>
-          <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
         </div>
+        <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger-children">

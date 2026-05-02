@@ -10,16 +10,26 @@ interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   type: 'borrowed' | 'lended';
+  /** Optional date window to scope entries to one month/cycle. */
+  windowStart?: Date;
+  windowEnd?: Date;
+  monthLabel?: string;
 }
 
-export default function LedgerDialog({ open, onOpenChange, type }: Props) {
+export default function LedgerDialog({ open, onOpenChange, type, windowStart, windowEnd, monthLabel }: Props) {
   const { formatAmount, currency } = useCurrency();
-  const ledger = useLedger(type);
+  const ledger = useLedger(type, windowStart, windowEnd);
   const [editing, setEditing] = useState<LedgerEntry | null>(null);
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ person_name: '', amount: '', date: new Date().toISOString().split('T')[0], notes: '' });
+  const defaultDate = (() => {
+    if (!windowStart || !windowEnd) return new Date().toISOString().split('T')[0];
+    const today = new Date();
+    if (today >= windowStart && today < windowEnd) return today.toISOString().split('T')[0];
+    return windowStart.toISOString().split('T')[0];
+  })();
+  const [form, setForm] = useState({ person_name: '', amount: '', date: defaultDate, notes: '' });
 
-  const reset = () => { setForm({ person_name: '', amount: '', date: new Date().toISOString().split('T')[0], notes: '' }); setEditing(null); setAdding(false); };
+  const reset = () => { setForm({ person_name: '', amount: '', date: defaultDate, notes: '' }); setEditing(null); setAdding(false); };
 
   const handleSave = () => {
     const payload = { person_name: form.person_name.trim(), amount: Number(form.amount), date: form.date, notes: form.notes || null };
@@ -47,6 +57,9 @@ export default function LedgerDialog({ open, onOpenChange, type }: Props) {
           <DialogTitle className={`text-xl font-bold bg-gradient-to-r ${grad} bg-clip-text text-transparent`}>
             {title} Ledger
           </DialogTitle>
+          {monthLabel && (
+            <p className="text-[11px] text-muted-foreground">Showing entries for {monthLabel} only.</p>
+          )}
         </DialogHeader>
 
         <div className="space-y-3">

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield, History } from 'lucide-react';
+import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield, History, ShieldPlus } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
@@ -37,6 +37,7 @@ const SavingsPage = () => {
 
   const reset = () => { setForm({ type: 'SIP', name: '', amount_invested: '', notes: '' }); setEditing(null); };
   const openAdd = () => { reset(); setAddOpen(true); };
+  const openAddEmergency = () => { reset(); setForm(f => ({ ...f, type: 'Emergency Fund', name: 'Emergency Fund' })); setAddOpen(true); };
   const openEdit = (s: Savings) => {
     setEditing(s);
     setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), notes: s.notes || '' });
@@ -172,8 +173,15 @@ const SavingsPage = () => {
             <div><p className="text-[10px] text-muted-foreground">This Month</p><p className="text-sm font-bold text-indigo-500">{formatAmount(thisMonthEmergency)}</p></div>
             <div><p className="text-[10px] text-muted-foreground">Total (All Time)</p><p className="text-sm font-bold text-indigo-600">{formatAmount(totalEmergencyAllTime)}</p></div>
           </div>
+          <Button
+            size="sm"
+            onClick={openAddEmergency}
+            className="mt-3 w-full rounded-xl gap-2 bg-gradient-to-r from-indigo-500 to-blue-500 hover:from-indigo-600 hover:to-blue-600 text-white shadow-md transition-all duration-300 active:scale-95"
+          >
+            <ShieldPlus className="w-4 h-4" /> Add to Emergency Fund
+          </Button>
           {emergencyFundEntries.length === 0 && (
-            <p className="text-[10px] text-muted-foreground mt-2">Add an entry with type "Emergency Fund" to track your emergency savings.</p>
+            <p className="text-[10px] text-muted-foreground mt-2 text-center">No emergency-fund entries yet — add one above.</p>
           )}
         </CardContent>
       </Card>

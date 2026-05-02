@@ -9,11 +9,14 @@ import { Badge } from '@/components/ui/badge';
 import { Plus, ChevronRight, HandCoins } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import LedgerDialog from '@/components/LedgerDialog';
+import { toast } from 'sonner';
 
 const IncomingPage = () => {
-  const { month, year, label } = useMonthYear();
+  const { month, year, label, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useIncoming(month, year);
-  const lended = useLedger('lended');
+  const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const lended = useLedger('lended', winStart, winEnd);
   const { formatAmount } = useCurrency();
   const [detail, setDetail] = useState<EntryDetailValue | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -36,6 +39,9 @@ const IncomingPage = () => {
   };
 
   const handleSave = (next: EntryDetailValue) => {
+    const nameLower = next.name.trim().toLowerCase();
+    const dup = (rows || []).some(r => r.id !== next.id && r.source.trim().toLowerCase() === nameLower);
+    if (dup) { toast.error(`A source named "${next.name}" already exists.`); return; }
     if (next.id) upsert.mutate({ id: next.id, source: next.name, amount: next.amount, people: next.people });
     else upsert.mutate({ source: next.name, amount: next.amount });
   };
@@ -117,7 +123,7 @@ const IncomingPage = () => {
         onSave={handleSave}
         onDelete={activeId ? handleDelete : undefined}
       />
-      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="lended" />
+      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="lended" windowStart={winStart} windowEnd={winEnd} monthLabel={label} />
     </div>
   );
 };

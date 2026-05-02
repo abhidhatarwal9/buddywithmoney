@@ -14,23 +14,38 @@ export interface LedgerEntry {
   created_at: string;
 }
 
-export function useLedger(type: 'borrowed' | 'lended') {
+function fmt(d: Date) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Ledger entries scoped to a date window (inclusive start, exclusive end).
+ * If `start`/`end` are omitted, returns all entries (used for global views).
+ */
+export function useLedger(type: 'borrowed' | 'lended', start?: Date, end?: Date) {
   const { user } = useAuth();
   const qc = useQueryClient();
 
+  const startStr = start ? fmt(start) : undefined;
+  const endStr = end ? fmt(end) : undefined;
+
   const query = useQuery({
-    queryKey: ['ledger', user?.id, type],
+    queryKey: ['ledger', user?.id, type, startStr ?? 'all', endStr ?? 'all'],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('ledger_entries' as any)
-        .select('*')
-        .eq('ledger_type', type)
-        .order('date', { ascending: false });
+      let q = supabase.from('ledger_entries' as any).select('*').eq('ledger_type', type);
+      if (startStr) q = q.gte('date', startStr);
+      if (endStr) q = q.lt('date', endStr);
+      const { data, error } = await q.order('date', { ascending: false });
       if (error) throw error;
       return (data as unknown) as LedgerEntry[];
     },
     enabled: !!user,
   });
+
+  const invalidate = () => qc.invalidateQueries({ queryKey: ['ledger'] });
 
   const add = useMutation({
     mutationFn: async (row: { person_name: string; amount: number; date: string; notes?: string | null }) => {
@@ -40,7 +55,7 @@ export function useLedger(type: 'borrowed' | 'lended') {
       } as any);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['ledger', user?.id, type] }),
+    onSuccess: invalidate,
   });
 
   const update = useMutation({
@@ -49,7 +64,7 @@ export function useLedger(type: 'borrowed' | 'lended') {
       const { error } = await supabase.from('ledger_entries' as any).update(rest as any).eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['ledger', user?.id, type] }),
+    onSuccess: invalidate,
   });
 
   const remove = useMutation({
@@ -57,7 +72,7 @@ export function useLedger(type: 'borrowed' | 'lended') {
       const { error } = await supabase.from('ledger_entries' as any).delete().eq('id', id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['ledger', user?.id, type] }),
+    onSuccess: invalidate,
   });
 
   const total = (query.data || []).reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
