@@ -34,6 +34,9 @@ const OutgoingPage = () => {
   };
 
   const handleSave = (next: EntryDetailValue) => {
+    const nameLower = next.name.trim().toLowerCase();
+    const dup = (rows || []).some(r => r.id !== next.id && r.category.trim().toLowerCase() === nameLower);
+    if (dup) { toast.error(`A category named "${next.name}" already exists.`); return; }
     if (next.id) upsert.mutate({ id: next.id, category: next.name, amount: next.amount });
     else upsert.mutate({ category: next.name, amount: next.amount });
   };
