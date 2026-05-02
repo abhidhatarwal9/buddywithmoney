@@ -10,11 +10,15 @@ interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   type: 'borrowed' | 'lended';
+  /** Optional date window to scope entries to one month/cycle. */
+  windowStart?: Date;
+  windowEnd?: Date;
+  monthLabel?: string;
 }
 
-export default function LedgerDialog({ open, onOpenChange, type }: Props) {
+export default function LedgerDialog({ open, onOpenChange, type, windowStart, windowEnd, monthLabel }: Props) {
   const { formatAmount, currency } = useCurrency();
-  const ledger = useLedger(type);
+  const ledger = useLedger(type, windowStart, windowEnd);
   const [editing, setEditing] = useState<LedgerEntry | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ person_name: '', amount: '', date: new Date().toISOString().split('T')[0], notes: '' });
