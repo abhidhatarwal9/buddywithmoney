@@ -53,8 +53,10 @@ const Dashboard = () => {
   const transactions = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
-  const lended = useLedger('lended');
-  const borrowed = useLedger('borrowed');
+  const dashWinStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const dashWinEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const lended = useLedger('lended', dashWinStart, dashWinEnd);
+  const borrowed = useLedger('borrowed', dashWinStart, dashWinEnd);
   const actualMap = useActualByCategory(transactions.data);
 
   const prevMonth = month === 1 ? 12 : month - 1;
