@@ -266,9 +266,9 @@ const TransactionsPage = () => {
                     </p>
                   </div>
                   <p className="font-semibold text-foreground whitespace-nowrap">{formatAmount(Number(Number(tx.amount).toFixed(3)))}</p>
-                  <div className="flex gap-2 shrink-0">
-                    <button onClick={e => { e.stopPropagation(); openEdit(tx); }} className="text-muted-foreground hover:text-foreground transition-all active:scale-90"><Pencil className="w-5 h-5" /></button>
-                    <button onClick={e => { e.stopPropagation(); setDeleteId(tx.id); }} className="text-muted-foreground hover:text-destructive transition-all active:scale-90"><Trash2 className="w-5 h-5" /></button>
+                  <div className="flex gap-1.5 shrink-0">
+                    <button onClick={e => { e.stopPropagation(); openEdit(tx); }} className="text-muted-foreground hover:text-foreground transition-all active:scale-90 p-1"><Pencil className="w-3.5 h-3.5" /></button>
+                    <button onClick={e => { e.stopPropagation(); setDeleteId(tx.id); }} className="text-muted-foreground hover:text-destructive transition-all active:scale-90 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 </div>
               ))}
@@ -283,7 +283,10 @@ const TransactionsPage = () => {
 
       {/* Add/Edit Dialog */}
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
-        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl">
+        <DialogContent
+          className="max-w-md w-[95vw] max-h-[85svh] overflow-y-auto rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl top-4 translate-y-0 sm:top-1/2 sm:-translate-y-1/2"
+          style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+        >
           <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">{editingTx ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle></DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-3">
             <div>

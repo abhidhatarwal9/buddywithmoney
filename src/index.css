@@ -148,4 +148,14 @@
 
   .press-soft { transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s; }
   .press-soft:active { transform: scale(0.97); }
+
+  /* Make all radix dialogs keyboard-safe on mobile: dock to top with safe-area padding */
+  @media (max-width: 640px) {
+    [role="dialog"][data-state="open"] {
+      top: 1rem !important;
+      transform: translate(-50%, 0) !important;
+      max-height: 85svh !important;
+      padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    }
+  }
 }
