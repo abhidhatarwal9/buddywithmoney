@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield, History } from 'lucide-react';
+import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield, History, ShieldPlus } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
