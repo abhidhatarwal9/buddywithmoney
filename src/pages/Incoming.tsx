@@ -12,9 +12,11 @@ import LedgerDialog from '@/components/LedgerDialog';
 import { toast } from 'sonner';
 
 const IncomingPage = () => {
-  const { month, year, label } = useMonthYear();
+  const { month, year, label, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useIncoming(month, year);
-  const lended = useLedger('lended');
+  const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const lended = useLedger('lended', winStart, winEnd);
   const { formatAmount } = useCurrency();
   const [detail, setDetail] = useState<EntryDetailValue | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
