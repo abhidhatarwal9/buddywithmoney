@@ -141,8 +141,8 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="text-muted-foreground hover:text-foreground transition-colors">
-                <Menu className="w-5 h-5" />
+              <button className="text-muted-foreground hover:text-foreground transition-all p-1.5 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
+                <Menu className="w-7 h-7" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
