@@ -281,68 +281,85 @@ const TransactionsPage = () => {
         <div className="text-right text-sm font-semibold text-foreground">Total: {formatAmount(total)}</div>
       )}
 
-      {/* Add/Edit Dialog */}
+      {/* Add/Edit Dialog — compact, fits in one screen on mobile */}
       <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
         <DialogContent
-          className="max-w-md w-[95vw] max-h-[85svh] overflow-y-auto rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl top-4 translate-y-0 sm:top-1/2 sm:-translate-y-1/2"
-          style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+          className="max-w-md w-[95vw] max-h-[88svh] overflow-y-auto rounded-2xl bg-gradient-to-br from-card via-card to-violet-500/5 border-0 shadow-2xl backdrop-blur-xl top-2 translate-y-0 sm:top-1/2 sm:-translate-y-1/2 p-4"
+          style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
         >
-          <DialogHeader><DialogTitle className="text-lg font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">{editingTx ? 'Edit Transaction' : 'Add Transaction'}</DialogTitle></DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <div>
-              <label className="text-sm font-medium text-foreground">Category</label>
-              <Select value={form.category_id} onValueChange={handleCategoryChange}>
-                <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
-                <SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div><label className="text-sm font-medium text-foreground">Date</label>
-              <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required className="h-10" />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="col-span-2">
-                <label className="text-sm font-medium text-foreground">Amount ({txCurrencySymbol})</label>
-                <Input type="number" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required min="0" step="0.001" />
+          <DialogHeader className="mb-2">
+            <DialogTitle className="text-base font-bold bg-gradient-to-r from-violet-500 to-purple-400 bg-clip-text text-transparent">
+              {editingTx ? 'Edit Transaction' : 'Add Transaction'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-2">
+            {/* Row 1: Category + Date */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">Category</label>
+                <Select value={form.category_id} onValueChange={handleCategoryChange}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectContent>{categories?.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}</SelectContent>
+                </Select>
               </div>
               <div>
-                <label className="text-sm font-medium text-foreground">Currency</label>
+                <label className="text-[11px] font-medium text-muted-foreground">Date</label>
+                <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} required className="h-9 text-xs" />
+              </div>
+            </div>
+            {/* Row 2: Amount + Currency */}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <label className="text-[11px] font-medium text-muted-foreground">Amount ({txCurrencySymbol})</label>
+                <Input type="number" inputMode="decimal" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} required min="0" step="0.001" className="h-9 text-xs" />
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">Currency</label>
                 <Select value={form.tx_currency || currency.code} onValueChange={v => setForm(f => ({ ...f, tx_currency: v }))}>
-                  <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
-            <div><label className="text-sm font-medium text-foreground">Payment Method</label>
-              <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-              </Select>
+            {/* Row 3: Payment + Deduct From */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">Payment Method</label>
+                <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">Deduct From</label>
+                <Select value={form.deduct_from_id || 'none'} onValueChange={handleDeductFrom}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Optional" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— None —</SelectItem>
+                    {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">Deducting From</label>
-              <Select value={form.deduct_from_id || 'none'} onValueChange={handleDeductFrom}>
-                <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— None —</SelectItem>
-                  {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            {/* Row 4: To Be Paid + Notes */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">To Be Paid (optional)</label>
+                <Select value={form.to_be_paid_id || 'none'} onValueChange={handleToBePaid}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Optional" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— None —</SelectItem>
+                    {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground">Notes</label>
+                <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-9 text-xs" placeholder="Optional" />
+              </div>
             </div>
-            <div>
-              <label className="text-sm font-medium text-foreground">To Be Paid</label>
-              <Select value={form.to_be_paid_id || 'none'} onValueChange={handleToBePaid}>
-                <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— None —</SelectItem>
-                  {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div><label className="text-sm font-medium text-foreground">Notes (optional)</label>
-              <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
-            </div>
-            <Button type="submit" className="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 transition-all duration-300 active:scale-95">
-              {editingTx ? 'Update' : 'Add Transaction'}
+            <Button type="submit" className="w-full h-10 mt-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 transition-all duration-300 active:scale-95">
+              {editingTx ? 'Update Transaction' : 'Add Transaction'}
             </Button>
           </form>
         </DialogContent>
