@@ -123,7 +123,7 @@ const IncomingPage = () => {
         onSave={handleSave}
         onDelete={activeId ? handleDelete : undefined}
       />
-      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="lended" />
+      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="lended" windowStart={winStart} windowEnd={winEnd} monthLabel={label} />
     </div>
   );
 };
