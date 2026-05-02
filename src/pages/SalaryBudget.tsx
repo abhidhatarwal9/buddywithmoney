@@ -31,6 +31,13 @@ const SalaryBudgetPage = () => {
   const openAdd = () => { setActiveId(null); setDetail({ name: '', amount: 0 }); setDetailOpen(true); };
 
   const handleSave = (next: EntryDetailValue) => {
+    // Prevent duplicate category names within current month
+    const nameLower = next.name.trim().toLowerCase();
+    const dup = (rows || []).some(r => r.id !== next.id && r.source.trim().toLowerCase() === nameLower);
+    if (dup) {
+      toast.error(`A category named "${next.name}" already exists for this month.`);
+      return;
+    }
     if (next.id) upsert.mutate({ id: next.id, source: next.name, planned: next.amount });
     else upsert.mutate({ source: next.name, planned: next.amount });
   };
@@ -47,12 +54,21 @@ const SalaryBudgetPage = () => {
       setCopying(false);
       return;
     }
-    const newRows = prevRows.map((r, i) => ({
-      user_id: user.id, source: r.source, planned: r.planned, sort_order: i, month, year,
-    }));
+    // Categories only — DO NOT copy planned amounts. Skip names already present.
+    const existingNames = new Set((rows || []).map(r => r.source.trim().toLowerCase()));
+    const newRows = prevRows
+      .filter(r => !existingNames.has(r.source.trim().toLowerCase()))
+      .map((r, i) => ({
+        user_id: user.id, source: r.source, planned: 0, sort_order: (rows?.length || 0) + i, month, year,
+      }));
+    if (newRows.length === 0) {
+      toast.info('All categories already exist for this month.');
+      setCopying(false);
+      return;
+    }
     const { error } = await supabase.from('salary_budget').insert(newRows);
-    if (error) toast.error('Failed to copy budget');
-    else { toast.success('Budget copied from last month!'); window.location.reload(); }
+    if (error) toast.error('Failed to copy categories');
+    else { toast.success(`Copied ${newRows.length} categor${newRows.length === 1 ? 'y' : 'ies'} (names only).`); window.location.reload(); }
     setCopying(false);
   };
 
