@@ -120,7 +120,18 @@ const Dashboard = () => {
   const discretionarySpending = totalActual - goodSpendingTotal;
   const goodSpendingList = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ') || 'none';
 
+  // Cycle / time-of-month context for AI
+  const today = new Date();
+  const msInDay = 86400000;
+  const cycleStartDate = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const cycleEndDate = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const totalCycleDays = Math.max(1, Math.round((cycleEndDate.getTime() - cycleStartDate.getTime()) / msInDay));
+  const daysElapsed = Math.max(0, Math.min(totalCycleDays, Math.round((today.getTime() - cycleStartDate.getTime()) / msInDay)));
+  const daysRemaining = Math.max(0, totalCycleDays - daysElapsed);
+  const dailySafeSpend = daysRemaining > 0 ? remainingBalance / daysRemaining : 0;
+
   const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
+CYCLE INFO: ${useCycle && salaryDate ? `Salary cycle (day ${salaryDate} of month). ` : 'Calendar month. '}Cycle length: ${totalCycleDays} days. Days elapsed: ${daysElapsed}. Days remaining until next salary/cycle: ${daysRemaining}. Safe daily spend remaining: ${formatAmount(dailySafeSpend)}/day.
 GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling ${formatAmount(goodSpendingTotal)}: ${goodSpendingList}.
 Discretionary spending (food, shopping, entertainment etc.): ${formatAmount(discretionarySpending)}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
