@@ -154,18 +154,12 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
 
   return (
     <div className="space-y-5 animate-float-up">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-2xl font-bold text-foreground truncate">Dashboard</h1>
-          <button
-            onClick={() => setHideAmounts(!hideAmounts)}
-            className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all active:scale-90"
-            title={hideAmounts ? 'Show amounts' : 'Hide amounts'}
-          >
-            {hideAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        </div>
-        <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
+      <div className="flex items-start justify-between gap-2">
+        <h1 className="text-2xl font-bold text-foreground truncate">Dashboard</h1>
+        <MonthYearSelector
+          month={month} year={year} onMonthChange={setMonth} onYearChange={setYear}
+          hideAmounts={hideAmounts} onHideToggle={setHideAmounts}
+        />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger-children">
