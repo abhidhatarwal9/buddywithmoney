@@ -266,10 +266,6 @@ const TransactionsPage = () => {
                     </p>
                   </div>
                   <p className="font-semibold text-foreground whitespace-nowrap">{formatAmount(Number(Number(tx.amount).toFixed(3)))}</p>
-                  <div className="flex gap-1.5 shrink-0">
-                    <button onClick={e => { e.stopPropagation(); openEdit(tx); }} className="text-muted-foreground hover:text-foreground transition-all active:scale-90 p-1"><Pencil className="w-3.5 h-3.5" /></button>
-                    <button onClick={e => { e.stopPropagation(); setDeleteId(tx.id); }} className="text-muted-foreground hover:text-destructive transition-all active:scale-90 p-1"><Trash2 className="w-3.5 h-3.5" /></button>
-                  </div>
                 </div>
               ))}
             </div>
@@ -367,7 +363,13 @@ const TransactionsPage = () => {
 
       <ReceiptScanner open={scanOpen} onOpenChange={setScanOpen} categories={categories || []} incomingRows={incomingRows || []} outgoingRows={outgoingRows || []} onSave={handleReceiptSave} />
       <DeleteConfirmDialog open={!!deleteId} onOpenChange={() => setDeleteId(null)} onConfirm={confirmDelete} />
-      <TransactionDetailDialog transaction={detailTx} open={!!detailTx} onOpenChange={() => setDetailTx(null)} />
+      <TransactionDetailDialog
+        transaction={detailTx}
+        open={!!detailTx}
+        onOpenChange={(v) => { if (!v) setDetailTx(null); }}
+        onEdit={(tx) => { setDetailTx(null); openEdit(tx); }}
+        onDelete={(tx) => { setDetailTx(null); setDeleteId(tx.id); }}
+      />
 
       <Dialog open={!!receiptView} onOpenChange={() => setReceiptView(null)}>
         <DialogContent className="max-w-sm">
