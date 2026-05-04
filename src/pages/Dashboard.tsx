@@ -132,10 +132,27 @@ const Dashboard = () => {
   const daysRemaining = Math.max(0, totalCycleDays - daysElapsed);
   const dailySafeSpend = daysRemaining > 0 ? remainingBalance / daysRemaining : 0;
 
+  // Budget status per category for AI checks
+  const budgetStatusLines = (budget.data || []).map(r => {
+    const planned = Number(r.planned);
+    const spent = actualMap[r.source] || 0;
+    if (planned <= 0) return null;
+    const pct = (spent / planned) * 100;
+    const status = pct > 100 ? 'OVER-BUDGET' : pct > 85 ? 'near-limit' : 'on-track';
+    return `${r.source}: ${formatAmount(spent)}/${formatAmount(planned)} (${pct.toFixed(0)}%, ${status})`;
+  }).filter(Boolean).join('; ') || 'No budgets set';
+
+  // Top recent transaction categories (what they're actually buying)
+  const recentTxSummary = (transactions.data || []).slice(0, 8).map(t => `${t.category_name} ${formatAmount(Number(t.amount))}`).join(', ') || 'no recent transactions';
+
+  const incomeRatio = totalIncoming > 0 ? (discretionarySpending / totalIncoming) * 100 : 0;
+
   const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
 CYCLE INFO: ${useCycle && salaryDate ? `Salary cycle (day ${salaryDate} of month). ` : 'Calendar month. '}Cycle length: ${totalCycleDays} days. Days elapsed: ${daysElapsed}. Days remaining until next salary/cycle: ${daysRemaining}. Safe daily spend remaining: ${formatAmount(dailySafeSpend)}/day.
+BUDGET STATUS: ${budgetStatusLines}.
 GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling ${formatAmount(goodSpendingTotal)}: ${goodSpendingList}.
-Discretionary spending (food, shopping, entertainment etc.): ${formatAmount(discretionarySpending)}.
+Discretionary spending: ${formatAmount(discretionarySpending)} (${incomeRatio.toFixed(0)}% of income — ${incomeRatio > 40 ? 'HIGH, roast-worthy if asked' : 'reasonable'}).
+Recent transactions: ${recentTxSummary}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
 Alerts: ${alerts.join('; ') || 'None'}.`;
 
@@ -154,18 +171,12 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
 
   return (
     <div className="space-y-5 animate-float-up">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="text-2xl font-bold text-foreground truncate">Dashboard</h1>
-          <button
-            onClick={() => setHideAmounts(!hideAmounts)}
-            className="shrink-0 inline-flex items-center justify-center w-8 h-8 rounded-full bg-muted/60 hover:bg-muted text-muted-foreground hover:text-foreground transition-all active:scale-90"
-            title={hideAmounts ? 'Show amounts' : 'Hide amounts'}
-          >
-            {hideAmounts ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        </div>
-        <MonthYearSelector month={month} year={year} onMonthChange={setMonth} onYearChange={setYear} />
+      <div className="flex items-start justify-between gap-2">
+        <h1 className="text-2xl font-bold text-foreground truncate">Dashboard</h1>
+        <MonthYearSelector
+          month={month} year={year} onMonthChange={setMonth} onYearChange={setYear}
+          hideAmounts={hideAmounts} onHideToggle={setHideAmounts}
+        />
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 stagger-children">

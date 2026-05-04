@@ -3,3 +3,35 @@ import App from "./App.tsx";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// PWA registration — guarded so it never runs inside the Lovable preview iframe.
+const isInIframe = (() => {
+  try { return window.self !== window.top; } catch { return true; }
+})();
+
+const host = window.location.hostname;
+const isPreviewHost =
+  host.includes("id-preview--") ||
+  host.includes("lovableproject.com") ||
+  host.includes("lovable.app") && host.includes("preview");
+
+if (isPreviewHost || isInIframe) {
+  // Make sure no stale SW lingers in dev/preview
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
+  }
+} else if ("serviceWorker" in navigator) {
+  // Production: register SW with auto-update behaviour
+  import("virtual:pwa-register").then(({ registerSW }) => {
+    const updateSW = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        // skipWaiting+clientsClaim already cause auto-takeover; reload to apply at next idle moment
+        updateSW(true);
+      },
+      onOfflineReady() {
+        // no-op
+      },
+    });
+  }).catch(() => {});
+}

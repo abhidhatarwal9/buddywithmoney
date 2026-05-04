@@ -9,8 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, Shield, History, ShieldPlus } from 'lucide-react';
+import { Plus, Trash2, Pencil, PiggyBank, TrendingUp, Zap, History } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
+import EmergencyFundCard from '@/components/EmergencyFundCard';
 
 const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'pf': 'PF', 'provident fund': 'PF', 'epf': 'PF',
@@ -20,7 +21,8 @@ const SAVINGS_CATEGORY_MAP: Record<string, string> = {
   'crypto': 'Crypto', 'bitcoin': 'Crypto',
 };
 
-const ALL_SAVINGS_TYPES = [...SAVINGS_TYPES, 'Emergency Fund'];
+// Emergency Fund managed by EmergencyFundCard, kept out of regular list
+const ALL_SAVINGS_TYPES = SAVINGS_TYPES;
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const SavingsPage = () => {
@@ -37,7 +39,6 @@ const SavingsPage = () => {
 
   const reset = () => { setForm({ type: 'SIP', name: '', amount_invested: '', notes: '' }); setEditing(null); };
   const openAdd = () => { reset(); setAddOpen(true); };
-  const openAddEmergency = () => { reset(); setForm(f => ({ ...f, type: 'Emergency Fund', name: 'Emergency Fund' })); setAddOpen(true); };
   const openEdit = (s: Savings) => {
     setEditing(s);
     setForm({ type: s.type, name: s.name, amount_invested: String(s.amount_invested), notes: s.notes || '' });
@@ -166,25 +167,7 @@ const SavingsPage = () => {
         </Card>
       </div>
 
-      <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 rounded-2xl">
-        <CardContent className="p-4">
-          <div className="flex items-center gap-2 mb-2"><Shield className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Emergency Fund</span></div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><p className="text-[10px] text-muted-foreground">This Month</p><p className="text-sm font-bold text-indigo-500">{formatAmount(thisMonthEmergency)}</p></div>
-            <div><p className="text-[10px] text-muted-foreground">Total (All Time)</p><p className="text-sm font-bold text-indigo-600">{formatAmount(totalEmergencyAllTime)}</p></div>
-          </div>
-          <Button
-            size="sm"
-            onClick={openAddEmergency}
-            className="mt-3 w-full rounded-xl gap-2 bg-gradient-to-r from-indigo-500 to-blue-500 hover:from-indigo-600 hover:to-blue-600 text-white shadow-md transition-all duration-300 active:scale-95"
-          >
-            <ShieldPlus className="w-4 h-4" /> Add to Emergency Fund
-          </Button>
-          {emergencyFundEntries.length === 0 && (
-            <p className="text-[10px] text-muted-foreground mt-2 text-center">No emergency-fund entries yet — add one above.</p>
-          )}
-        </CardContent>
-      </Card>
+      <EmergencyFundCard month={month} year={year} />
 
       {txSavings.length > 0 && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/10 rounded-2xl">
@@ -230,11 +213,11 @@ const SavingsPage = () => {
 
       <Card className="border-0 shadow-sm overflow-hidden bg-gradient-to-br from-card via-card to-teal-50/20 dark:to-teal-950/10 rounded-2xl">
         <CardContent className="p-0">
-          {(!savings || savings.length === 0) ? (
+          {regularSavings.length === 0 ? (
             <p className="p-6 text-center text-muted-foreground">No savings entries yet. Add one to get started!</p>
           ) : (
             <div className="divide-y divide-border">
-              {savings.map(s => (
+              {regularSavings.map(s => (
                 <div key={s.id} className="p-3 flex items-center gap-3 hover:bg-muted/30 transition-all duration-200">
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-foreground truncate">{s.name}</p>

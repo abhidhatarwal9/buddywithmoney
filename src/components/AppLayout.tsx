@@ -141,41 +141,41 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           </DropdownMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="text-muted-foreground hover:text-foreground transition-all p-1.5 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
-                <Menu className="w-7 h-7" />
+              <button className="text-muted-foreground hover:text-foreground transition-all p-2 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
+                <Menu className="w-8 h-8" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem className="gap-2" onClick={() => navigate('/profile')}>
-                <User className="w-4 h-4" /><span className="text-sm font-medium">Profile</span>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-72 p-2 rounded-2xl shadow-2xl">
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer" onClick={() => navigate('/profile')}>
+                <User className="w-5 h-5" /><span className="font-medium">Profile</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onClick={() => setBadgesOpen(true)}>
-                <Award className="w-4 h-4" /><span className="text-sm font-medium">Badges</span>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer" onClick={() => setBadgesOpen(true)}>
+                <Award className="w-5 h-5" /><span className="font-medium">Badges</span>
               </DropdownMenuItem>
               <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="gap-2">
-                  <Globe className="w-4 h-4" /><span>Currency ({currency.code})</span>
+                <DropdownMenuSubTrigger className="gap-3 py-3 text-base rounded-xl">
+                  <Globe className="w-5 h-5" /><span className="font-medium">Currency ({currency.code})</span>
                 </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
+                <DropdownMenuSubContent className="w-56 rounded-2xl">
                   {CURRENCIES.map(c => (
-                    <DropdownMenuItem key={c.code} onClick={() => setCurrencyCode(c.code)} className={cn(c.code === currency.code && 'bg-primary/10')}>
-                      <span className="w-6">{c.symbol}</span><span>{c.code} — {c.name}</span>
+                    <DropdownMenuItem key={c.code} onClick={() => setCurrencyCode(c.code)} className={cn('py-2.5 text-sm rounded-lg', c.code === currency.code && 'bg-primary/10')}>
+                      <span className="w-7 font-semibold">{c.symbol}</span><span>{c.code} — {c.name}</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              <DropdownMenuItem className="gap-2 justify-between" onSelect={e => e.preventDefault()} onClick={toggleTheme}>
-                <div className="flex items-center gap-2">
-                  {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                  <span>Dark Mode</span>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl justify-between cursor-pointer" onSelect={e => e.preventDefault()} onClick={toggleTheme}>
+                <div className="flex items-center gap-3">
+                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                  <span className="font-medium">Dark Mode</span>
                 </div>
                 <Switch checked={theme === 'dark'} />
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onClick={() => navigate('/founder')}>
-                <Heart className="w-4 h-4" /><span>Founder</span>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer" onClick={() => navigate('/founder')}>
+                <Heart className="w-5 h-5" /><span className="font-medium">Founder</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2 text-destructive" onClick={signOut}>
-                <LogOut className="w-4 h-4" /><span>Logout</span>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl text-destructive cursor-pointer" onClick={signOut}>
+                <LogOut className="w-5 h-5" /><span className="font-medium">Logout</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
