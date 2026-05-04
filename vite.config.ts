@@ -50,12 +50,12 @@ export default defineConfig(({ mode }) => ({
             options: { cacheName: "html", networkTimeoutSeconds: 3 },
           },
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && /\.(js|css|woff2?)$/.test(url.pathname),
+            urlPattern: /\.(?:js|css|woff2?)$/,
             handler: "StaleWhileRevalidate",
             options: { cacheName: "assets" },
           },
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && /\.(png|jpg|jpeg|svg|webp|ico)$/.test(url.pathname),
+            urlPattern: /\.(?:png|jpg|jpeg|svg|webp|ico)$/,
             handler: "CacheFirst",
             options: { cacheName: "images", expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 } },
           },
