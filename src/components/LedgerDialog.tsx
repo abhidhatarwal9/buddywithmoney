@@ -27,12 +27,18 @@ export default function LedgerDialog({ open, onOpenChange, type, windowStart, wi
     if (today >= windowStart && today < windowEnd) return today.toISOString().split('T')[0];
     return windowStart.toISOString().split('T')[0];
   })();
-  const [form, setForm] = useState({ person_name: '', amount: '', date: defaultDate, notes: '' });
+  const [form, setForm] = useState({ person_name: '', amount: '', date: defaultDate, notes: '', group_name: '' });
 
-  const reset = () => { setForm({ person_name: '', amount: '', date: defaultDate, notes: '' }); setEditing(null); setAdding(false); };
+  const reset = () => { setForm({ person_name: '', amount: '', date: defaultDate, notes: '', group_name: '' }); setEditing(null); setAdding(false); };
 
   const handleSave = () => {
-    const payload = { person_name: form.person_name.trim(), amount: Number(form.amount), date: form.date, notes: form.notes || null };
+    const payload = {
+      person_name: form.person_name.trim(),
+      amount: Number(form.amount),
+      date: form.date,
+      notes: form.notes || null,
+      group_name: form.group_name.trim() || null,
+    };
     if (!payload.person_name || !payload.amount) return;
     if (editing) ledger.update.mutate({ id: editing.id, ...payload });
     else ledger.add.mutate(payload);
@@ -42,8 +48,17 @@ export default function LedgerDialog({ open, onOpenChange, type, windowStart, wi
   const startEdit = (e: LedgerEntry) => {
     setEditing(e);
     setAdding(true);
-    setForm({ person_name: e.person_name, amount: String(e.amount), date: e.date, notes: e.notes || '' });
+    setForm({ person_name: e.person_name, amount: String(e.amount), date: e.date, notes: e.notes || '', group_name: e.group_name || '' });
   };
+
+  // Group entries by group_name (null/empty -> "Ungrouped")
+  const grouped = (ledger.data || []).reduce<Record<string, LedgerEntry[]>>((acc, e) => {
+    const key = e.group_name?.trim() || 'Ungrouped';
+    (acc[key] ||= []).push(e);
+    return acc;
+  }, {});
+  const groupNames = Object.keys(grouped).sort((a, b) => (a === 'Ungrouped' ? 1 : b === 'Ungrouped' ? -1 : a.localeCompare(b)));
+  const knownGroups = Array.from(new Set((ledger.data || []).map(e => e.group_name).filter(Boolean) as string[]));
 
   const isLended = type === 'lended';
   const title = isLended ? 'Lended' : 'Borrowed';
