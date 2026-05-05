@@ -50,6 +50,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useTheme();
   const { currency, setCurrencyCode } = useCurrency();
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const badgesHook = useBadges();
 
   useSwipeNavigation();
