@@ -44,15 +44,16 @@ export default function ClearDataDialog({ open, onOpenChange }: Props) {
     setBusy(true);
     try {
       for (const p of chosenPages) {
-        let q = supabase.from(p.table).delete().eq('user_id', user.id);
+        const tbl: any = supabase.from(p.table as any);
+        let q: any = tbl.delete().eq('user_id', user.id);
         if (!allMonths) {
           if (p.table === 'transactions') {
             const start = `${year}-${String(month).padStart(2, '0')}-01`;
             const endD = new Date(year, month, 1);
             const end = `${endD.getFullYear()}-${String(endD.getMonth() + 1).padStart(2, '0')}-01`;
-            q = supabase.from(p.table).delete().eq('user_id', user.id).gte('date', start).lt('date', end);
+            q = tbl.delete().eq('user_id', user.id).gte('date', start).lt('date', end);
           } else {
-            q = supabase.from(p.table).delete().eq('user_id', user.id).eq('month', month).eq('year', year);
+            q = tbl.delete().eq('user_id', user.id).eq('month', month).eq('year', year);
           }
         }
         const { error } = await q;
