@@ -179,6 +179,9 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
               <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer" onClick={() => navigate('/founder')}>
                 <Heart className="w-5 h-5" /><span className="font-medium">Founder</span>
               </DropdownMenuItem>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer text-destructive" onClick={() => setClearOpen(true)}>
+                <Trash2 className="w-5 h-5" /><span className="font-medium">Clear Data</span>
+              </DropdownMenuItem>
               <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl text-destructive cursor-pointer" onClick={signOut}>
                 <LogOut className="w-5 h-5" /><span className="font-medium">Logout</span>
               </DropdownMenuItem>
