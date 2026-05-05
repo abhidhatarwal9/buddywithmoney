@@ -223,6 +223,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       </nav>
 
       <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={allBadges} />
+      <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
     </div>
   );
 };
