@@ -10,6 +10,7 @@ export interface LedgerEntry {
   amount: number;
   date: string;
   notes: string | null;
+  group_name: string | null;
   is_settled: boolean;
   created_at: string;
 }
@@ -48,10 +49,11 @@ export function useLedger(type: 'borrowed' | 'lended', start?: Date, end?: Date)
   const invalidate = () => qc.invalidateQueries({ queryKey: ['ledger'] });
 
   const add = useMutation({
-    mutationFn: async (row: { person_name: string; amount: number; date: string; notes?: string | null }) => {
+    mutationFn: async (row: { person_name: string; amount: number; date: string; notes?: string | null; group_name?: string | null }) => {
       const { error } = await supabase.from('ledger_entries' as any).insert({
         user_id: user!.id, ledger_type: type, person_name: row.person_name,
         amount: row.amount, date: row.date, notes: row.notes ?? null,
+        group_name: row.group_name ?? null,
       } as any);
       if (error) throw error;
     },

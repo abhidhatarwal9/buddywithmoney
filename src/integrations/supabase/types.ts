@@ -97,6 +97,7 @@ export type Database = {
           amount: number
           created_at: string
           date: string
+          group_name: string | null
           id: string
           is_settled: boolean
           ledger_type: string
@@ -109,6 +110,7 @@ export type Database = {
           amount?: number
           created_at?: string
           date?: string
+          group_name?: string | null
           id?: string
           is_settled?: boolean
           ledger_type: string
@@ -121,6 +123,7 @@ export type Database = {
           amount?: number
           created_at?: string
           date?: string
+          group_name?: string | null
           id?: string
           is_settled?: boolean
           ledger_type?: string

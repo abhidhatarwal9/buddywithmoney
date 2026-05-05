@@ -115,7 +115,10 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
-      <header className="bg-card/90 backdrop-blur-xl border-b border-border/50 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+      <header
+        className="bg-card/90 backdrop-blur-xl border-b border-border/50 px-4 flex items-center justify-between sticky top-0 z-30"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 0.75rem)', paddingBottom: '0.75rem' }}
+      >
         <button onClick={() => navigate('/')} className="flex items-center gap-2 hover:opacity-80 transition-all duration-300 active:scale-95">
           <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
             <Wallet className="w-4 h-4 text-primary" />
@@ -189,7 +192,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-30">
-        <div className="bg-card/80 backdrop-blur-xl border-t border-border/50">
+        <div className="bg-card/80 backdrop-blur-xl border-t border-border/50" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="flex justify-around items-center max-w-lg mx-auto py-1">
             {tabs.map(({ path, label, icon: Icon }) => {
               const active = location.pathname === path;
