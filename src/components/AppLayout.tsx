@@ -2,7 +2,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank, Globe, FileText, Award } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank, Globe, FileText, Award, Trash2 } from 'lucide-react';
+import ClearDataDialog from '@/components/ClearDataDialog';
 import { cn } from '@/lib/utils';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
@@ -49,6 +50,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useTheme();
   const { currency, setCurrencyCode } = useCurrency();
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const badgesHook = useBadges();
 
   useSwipeNavigation();
@@ -177,6 +179,9 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
               <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer" onClick={() => navigate('/founder')}>
                 <Heart className="w-5 h-5" /><span className="font-medium">Founder</span>
               </DropdownMenuItem>
+              <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl cursor-pointer text-destructive" onClick={() => setClearOpen(true)}>
+                <Trash2 className="w-5 h-5" /><span className="font-medium">Clear Data</span>
+              </DropdownMenuItem>
               <DropdownMenuItem className="gap-3 py-3 text-base rounded-xl text-destructive cursor-pointer" onClick={signOut}>
                 <LogOut className="w-5 h-5" /><span className="font-medium">Logout</span>
               </DropdownMenuItem>
@@ -218,6 +223,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       </nav>
 
       <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={allBadges} />
+      <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
     </div>
   );
 };

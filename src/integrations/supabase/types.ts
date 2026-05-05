@@ -47,6 +47,30 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_ledgers: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          side: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          side: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          side?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       incoming: {
         Row: {
           amount: number
@@ -96,6 +120,7 @@ export type Database = {
         Row: {
           amount: number
           created_at: string
+          custom_ledger_id: string | null
           date: string
           group_name: string | null
           id: string
@@ -109,6 +134,7 @@ export type Database = {
         Insert: {
           amount?: number
           created_at?: string
+          custom_ledger_id?: string | null
           date?: string
           group_name?: string | null
           id?: string
@@ -122,6 +148,7 @@ export type Database = {
         Update: {
           amount?: number
           created_at?: string
+          custom_ledger_id?: string | null
           date?: string
           group_name?: string | null
           id?: string
