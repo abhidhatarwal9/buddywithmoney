@@ -88,7 +88,8 @@ const IncomingPage = () => {
   const customsArr = customLedgers.data || [];
   const customsSum = customsArr.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
   const baseTotal = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const total = baseTotal + lended.total + customsSum;
+  const mainTotal = baseTotal + lended.total;
+  const grandTotal = mainTotal + customsSum;
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -168,9 +169,21 @@ const IncomingPage = () => {
               </div>
             ))}
           </div>
+          <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-emerald-500/5 border-t border-border/60 text-xs font-semibold">
+            <div className="col-span-7 text-muted-foreground">Sources + Lended</div>
+            <div className="col-span-4 text-right text-foreground">{formatAmount(mainTotal)}</div>
+            <div className="col-span-1"></div>
+          </div>
+          {customsArr.length > 0 && (
+            <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-emerald-500/5 border-t border-border/60 text-xs font-semibold">
+              <div className="col-span-7 text-muted-foreground">Custom Ledgers Total</div>
+              <div className="col-span-4 text-right text-foreground">{formatAmount(customsSum)}</div>
+              <div className="col-span-1"></div>
+            </div>
+          )}
           <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-emerald-500/10 border-t border-border/60 text-sm font-bold">
-            <div className="col-span-7 text-foreground">Total</div>
-            <div className="col-span-4 text-right text-foreground">{formatAmount(total)}</div>
+            <div className="col-span-7 text-foreground">Grand Total</div>
+            <div className="col-span-4 text-right text-foreground">{formatAmount(grandTotal)}</div>
             <div className="col-span-1"></div>
           </div>
         </CardContent>
