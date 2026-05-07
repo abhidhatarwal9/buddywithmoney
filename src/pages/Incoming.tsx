@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useIncoming } from '@/hooks/useBudgetData';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
-
-const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Plus, ChevronRight, BookOpen, Trash2 } from 'lucide-react';
+import { Plus, ChevronRight, BookOpen, Trash2, Lock } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import CustomLedgerDialog from '@/components/CustomLedgerDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
+const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function useCustomLedgerTotals(side: 'in' | 'out', start: Date, end: Date) {
@@ -47,7 +46,6 @@ const IncomingPage = () => {
   const { data: rows, isLoading, upsert, remove } = useIncoming(month, year);
   const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
   const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
-  const lended = useLedger('lended', winStart, winEnd);
   const customLedgers = useCustomLedgers('in');
   const customTotals = useCustomLedgerTotals('in', winStart, winEnd);
   const { formatAmount } = useCurrency();
@@ -55,7 +53,6 @@ const IncomingPage = () => {
   const [detail, setDetail] = useState<EntryDetailValue | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [ledgerOpen, setLedgerOpen] = useState(false);
   const [activeCustomLedger, setActiveCustomLedger] = useState<{ id: string; name: string } | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -85,25 +82,20 @@ const IncomingPage = () => {
     customLedgers.add.mutate(n, { onSuccess: () => { setNewName(''); setCreateOpen(false); } });
   };
 
-  // Seed default ledgers on Incoming side once
+  // Seed permanent default ledgers on Incoming side
   useEffect(() => {
     if (!customLedgers.data) return;
     const existing = new Set(customLedgers.data.map(l => l.name.toLowerCase()));
-    const seeded = localStorage.getItem('bwm_seeded_in_ledgers');
-    if (seeded) return;
-    const defaults = ['Bank Accounts', 'Vouchers'];
-    const missing = defaults.filter(d => !existing.has(d.toLowerCase()));
-    if (missing.length === 0) { localStorage.setItem('bwm_seeded_in_ledgers', '1'); return; }
-    Promise.all(missing.map(n => new Promise(res => customLedgers.add.mutate(n, { onSuccess: () => res(null), onError: () => res(null) }))))
-      .then(() => localStorage.setItem('bwm_seeded_in_ledgers', '1'));
+    const missing = PROTECTED_IN.filter(d => !existing.has(d.toLowerCase()));
+    if (missing.length === 0) return;
+    missing.forEach(n => customLedgers.add.mutate(n));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [customLedgers.data]);
 
   const customsArr = customLedgers.data || [];
-  const customsSum = customsArr.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
+  const ledgersTotal = customsArr.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
   const baseTotal = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const mainTotal = baseTotal + lended.total;
-  const grandTotal = mainTotal + customsSum;
+  const grandTotal = baseTotal + ledgersTotal;
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -115,9 +107,6 @@ const IncomingPage = () => {
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button size="sm" variant="outline" onClick={() => setLedgerOpen(true)} className="rounded-xl gap-1" title="Lended ledger">
-            <HandCoins className="w-4 h-4" /> Lended
-          </Button>
           <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)} className="rounded-xl gap-1" title="New ledger">
             <BookOpen className="w-4 h-4" /> Ledger
           </Button>
@@ -149,49 +138,35 @@ const IncomingPage = () => {
                 <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
               </button>
             ))}
-            {/* Lended virtual row -> opens the ledger directly */}
-            <button
-              onClick={() => setLedgerOpen(true)}
-              className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-emerald-500/10 transition-all duration-200 active:scale-[0.99] text-left items-center bg-emerald-500/5"
-            >
-              <div className="col-span-7 min-w-0 flex items-center gap-2">
-                <HandCoins className="w-4 h-4 text-emerald-500 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground truncate">Lended</p>
-                  <p className="text-[10px] text-muted-foreground">Tap to open ledger</p>
-                </div>
-              </div>
-              <div className="col-span-4 text-right text-sm font-semibold text-emerald-600">{formatAmount(lended.total)}</div>
-              <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
-            </button>
-            {/* Custom ledgers */}
-            {customsArr.map(cl => (
-              <div key={cl.id} className="grid grid-cols-12 gap-2 hover:bg-emerald-500/5 transition-all duration-200 items-center">
-                <button onClick={() => setActiveCustomLedger({ id: cl.id, name: cl.name })} className="col-span-11 grid grid-cols-11 gap-2 px-3 py-3 text-left items-center active:scale-[0.99]">
-                  <div className="col-span-7 min-w-0 flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{cl.name}</p>
-                      <p className="text-[10px] text-muted-foreground">Custom ledger</p>
+            {customsArr.map(cl => {
+              const isProtected = PROTECTED_IN.some(p => p.toLowerCase() === cl.name.toLowerCase());
+              return (
+                <div key={cl.id} className="grid grid-cols-12 gap-2 hover:bg-emerald-500/5 transition-all duration-200 items-center">
+                  <button onClick={() => setActiveCustomLedger({ id: cl.id, name: cl.name })} className="col-span-11 grid grid-cols-11 gap-2 px-3 py-3 text-left items-center active:scale-[0.99]">
+                    <div className="col-span-7 min-w-0 flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-foreground truncate">{cl.name}</p>
+                        <p className="text-[10px] text-muted-foreground">{isProtected ? 'Default ledger' : 'Custom ledger'}</p>
+                      </div>
                     </div>
-                  </div>
-                  <div className="col-span-4 text-right text-sm font-semibold text-emerald-600">{formatAmount(customTotals.data?.[cl.id] || 0)}</div>
-                </button>
-                <button onClick={() => { if (confirm(`Delete ledger "${cl.name}" and all its entries?`)) customLedgers.remove.mutate(cl.id); }} className="col-span-1 flex justify-end pr-2 text-muted-foreground hover:text-destructive">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-emerald-500/5 border-t border-border/60 text-xs font-semibold">
-            <div className="col-span-7 text-muted-foreground">Sources + Lended</div>
-            <div className="col-span-4 text-right text-foreground">{formatAmount(mainTotal)}</div>
-            <div className="col-span-1"></div>
+                    <div className="col-span-4 text-right text-sm font-semibold text-emerald-600">{formatAmount(customTotals.data?.[cl.id] || 0)}</div>
+                  </button>
+                  {isProtected ? (
+                    <div className="col-span-1 flex justify-end pr-2 text-muted-foreground/50"><Lock className="w-4 h-4" /></div>
+                  ) : (
+                    <button onClick={() => { if (confirm(`Delete ledger "${cl.name}" and all its entries?`)) customLedgers.remove.mutate(cl.id); }} className="col-span-1 flex justify-end pr-2 text-muted-foreground hover:text-destructive">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
           {customsArr.length > 0 && (
             <div className="grid grid-cols-12 gap-2 px-3 py-2 bg-emerald-500/5 border-t border-border/60 text-xs font-semibold">
-              <div className="col-span-7 text-muted-foreground">Custom Ledgers Total</div>
-              <div className="col-span-4 text-right text-foreground">{formatAmount(customsSum)}</div>
+              <div className="col-span-7 text-muted-foreground">Ledgers Total</div>
+              <div className="col-span-4 text-right text-foreground">{formatAmount(ledgersTotal)}</div>
               <div className="col-span-1"></div>
             </div>
           )}
@@ -211,7 +186,6 @@ const IncomingPage = () => {
         onSave={handleSave}
         onDelete={activeId ? handleDelete : undefined}
       />
-      <LedgerDialog open={ledgerOpen} onOpenChange={setLedgerOpen} type="lended" windowStart={winStart} windowEnd={winEnd} monthLabel={label} />
       {activeCustomLedger && (
         <CustomLedgerDialog
           open={!!activeCustomLedger}
