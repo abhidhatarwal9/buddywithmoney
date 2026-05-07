@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useIncoming } from '@/hooks/useBudgetData';
-import { useLedger } from '@/hooks/useLedger';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+
+const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
