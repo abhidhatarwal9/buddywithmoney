@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useOutgoing } from '@/hooks/useBudgetData';
 import { useLedger } from '@/hooks/useLedger';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
@@ -81,6 +81,20 @@ const OutgoingPage = () => {
     if (!n) return;
     customLedgers.add.mutate(n, { onSuccess: () => { setNewName(''); setCreateOpen(false); } });
   };
+
+  // Seed default ledgers on Outgoing side once
+  useEffect(() => {
+    if (!customLedgers.data) return;
+    const existing = new Set(customLedgers.data.map(l => l.name.toLowerCase()));
+    const seeded = localStorage.getItem('bwm_seeded_out_ledgers');
+    if (seeded) return;
+    const defaults = ['Credit Cards'];
+    const missing = defaults.filter(d => !existing.has(d.toLowerCase()));
+    if (missing.length === 0) { localStorage.setItem('bwm_seeded_out_ledgers', '1'); return; }
+    Promise.all(missing.map(n => new Promise(res => customLedgers.add.mutate(n, { onSuccess: () => res(null), onError: () => res(null) }))))
+      .then(() => localStorage.setItem('bwm_seeded_out_ledgers', '1'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [customLedgers.data]);
 
   const customsArr = customLedgers.data || [];
   const customsSum = customsArr.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
