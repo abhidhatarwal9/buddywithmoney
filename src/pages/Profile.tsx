@@ -121,12 +121,12 @@ const ProfilePage = () => {
             <Input value={form.display_name} onChange={e => setForm(f => ({ ...f, display_name: e.target.value }))} placeholder="Your name" className="rounded-xl" />
           </Field>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label="Date of Birth">
-              <Input type="date" value={form.date_of_birth} onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))} className="rounded-xl" />
+              <Input type="date" value={form.date_of_birth} onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))} className="rounded-xl w-full" />
             </Field>
             <Field label="Age">
-              <Input value={age !== null ? `${age} years` : ''} readOnly className="bg-muted/40 rounded-xl" />
+              <Input value={age !== null ? `${age} years` : ''} readOnly className="bg-muted/40 rounded-xl w-full" />
             </Field>
           </div>
 
