@@ -68,10 +68,34 @@ const Dashboard = () => {
   const prevTransactions = useTransactions(prevMonth, prevYear);
   const prevActualMap = useActualByCategory(prevTransactions.data);
 
+  // Custom ledger totals for current window — to match Incoming/Outgoing pages
+  const { user: __dashUser } = useAuth();
+  const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ledgerTotalsQ = useQuery({
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd)],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('custom_ledger_id, amount, is_settled, ledger_type')
+        .gte('date', fmtD(dashWinStart)).lt('date', fmtD(dashWinEnd))
+        .not('custom_ledger_id', 'is', null);
+      if (error) throw error;
+      let inSum = 0, outSum = 0;
+      for (const r of (data as any[])) {
+        if (r.is_settled) continue;
+        if (r.ledger_type === 'lended') inSum += Number(r.amount);
+        else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
+      }
+      return { inSum, outSum };
+    },
+    enabled: !!__dashUser,
+  });
+  const customInTotal = ledgerTotalsQ.data?.inSum || 0;
+  const customOutTotal = ledgerTotalsQ.data?.outSum || 0;
+
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
-  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + lended.total;
-  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + borrowed.total;
+  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal;
+  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal;
   const remainingBalance = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
   const moneyCanSpend = remainingBalance - totalVariance;
