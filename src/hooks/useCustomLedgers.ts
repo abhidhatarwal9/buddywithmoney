@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,6 +10,9 @@ export interface CustomLedger {
   side: 'in' | 'out';
   created_at: string;
 }
+
+export const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
+export const PROTECTED_OUT = ['Credit Card Bills', 'Borrowed'];
 
 export function useCustomLedgers(side: 'in' | 'out') {
   const { user } = useAuth();
@@ -56,10 +60,19 @@ export function useCustomLedgers(side: 'in' | 'out') {
     onSuccess: invalidate,
   });
 
+  // Auto-seed protected default ledgers (one-time per user/side)
+  useEffect(() => {
+    if (!query.data || !user) return;
+    const required = side === 'in' ? PROTECTED_IN : PROTECTED_OUT;
+    const existing = new Set(query.data.map(l => l.name.toLowerCase()));
+    const missing = required.filter(n => !existing.has(n.toLowerCase()));
+    missing.forEach(n => add.mutate(n));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.data, user, side]);
+
   return { ...query, add, rename, remove };
 }
 
-/** Sum of unsettled entries that belong to a custom ledger, within a date window. */
 export function useCustomLedgerEntries(customLedgerId: string | null, start?: Date, end?: Date) {
   const { user } = useAuth();
   const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

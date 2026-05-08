@@ -145,24 +145,17 @@ const SavingsPage = () => {
         <Button size="sm" onClick={openAdd} className="rounded-xl"><Plus className="w-4 h-4 mr-1" /> Add</Button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 rounded-2xl">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-[10px] text-muted-foreground">This Month</span></div>
-            <p className="text-sm font-bold text-teal-600">{formatAmount(thisMonthInvested)}</p>
-          </CardContent>
-        </Card>
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-50/30 dark:to-violet-950/20 rounded-2xl">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1"><History className="w-4 h-4 text-violet-500" /><span className="text-[10px] text-muted-foreground">Cumulative</span></div>
-            <p className="text-sm font-bold text-violet-600">{formatAmount(cumulativeUpToThisMonth)}</p>
-            <p className="text-[9px] text-muted-foreground">incl. previous months</p>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-1.5 mb-1"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-[11px] text-muted-foreground">This Month Saved</span></div>
+            <p className="text-lg font-bold text-teal-600 truncate">{formatAmount(thisMonthInvested)}</p>
           </CardContent>
         </Card>
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-blue-50/30 dark:to-blue-950/20 rounded-2xl">
-          <CardContent className="p-3">
-            <div className="flex items-center gap-1 mb-1"><TrendingUp className="w-4 h-4 text-blue-500" /><span className="text-[10px] text-muted-foreground">All Time</span></div>
-            <p className="text-sm font-bold text-blue-600">{formatAmount(totalAllTimeInvested)}</p>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-1.5 mb-1"><TrendingUp className="w-4 h-4 text-blue-500" /><span className="text-[11px] text-muted-foreground">All Time Saved</span></div>
+            <p className="text-lg font-bold text-blue-600 truncate">{formatAmount(grandHistoryTotal + thisMonthInvested - (history.find(h => h.year === year && h.month === month)?.total || 0))}</p>
           </CardContent>
         </Card>
       </div>

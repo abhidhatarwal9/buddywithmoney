@@ -16,6 +16,7 @@ import OutgoingPage from "@/pages/Outgoing";
 import SavingsPage from "@/pages/Savings";
 import ProfilePage from "@/pages/Profile";
 import Founder from "@/pages/Founder";
+import LedgerPage from "@/pages/LedgerPage";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -43,6 +44,8 @@ const App = () => (
                 <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
                 <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
                 <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
+                <Route path="/incoming/ledger/:id" element={<ProtectedRoute><LedgerPage side="in" /></ProtectedRoute>} />
+                <Route path="/outgoing/ledger/:id" element={<ProtectedRoute><LedgerPage side="out" /></ProtectedRoute>} />
                 <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />

@@ -7,6 +7,9 @@ import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Eye, EyeOff, Banknote, Shield, Award } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
 import { useBadges } from '@/hooks/useBadges';
@@ -46,6 +49,7 @@ const Dashboard = () => {
   const { month, year, setMonth, setYear, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { formatAmount } = useCurrency();
   const [hideAmounts, setHideAmounts] = useState(false);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
@@ -65,10 +69,34 @@ const Dashboard = () => {
   const prevTransactions = useTransactions(prevMonth, prevYear);
   const prevActualMap = useActualByCategory(prevTransactions.data);
 
+  // Custom ledger totals for current window — to match Incoming/Outgoing pages
+  const { user: __dashUser } = useAuth();
+  const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ledgerTotalsQ = useQuery({
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd)],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('custom_ledger_id, amount, is_settled, ledger_type')
+        .gte('date', fmtD(dashWinStart)).lt('date', fmtD(dashWinEnd))
+        .not('custom_ledger_id', 'is', null);
+      if (error) throw error;
+      let inSum = 0, outSum = 0;
+      for (const r of (data as any[])) {
+        if (r.is_settled) continue;
+        if (r.ledger_type === 'lended') inSum += Number(r.amount);
+        else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
+      }
+      return { inSum, outSum };
+    },
+    enabled: !!__dashUser,
+  });
+  const customInTotal = ledgerTotalsQ.data?.inSum || 0;
+  const customOutTotal = ledgerTotalsQ.data?.outSum || 0;
+
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
-  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + lended.total;
-  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + borrowed.total;
+  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal;
+  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal;
   const remainingBalance = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
   const moneyCanSpend = remainingBalance - totalVariance;
@@ -300,12 +328,22 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           <CardContent className="p-4">
             <p className="text-sm font-semibold mb-3 text-foreground">Planned vs Spent</p>
             <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={barData}>
+              <BarChart data={barData} onMouseLeave={() => setHoverIdx(null)}>
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(v: number) => formatAmount(v)} />
-                <Bar dataKey="Planned" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Spent" fill="hsl(152, 60%, 52%)" radius={[4, 4, 0, 0]} />
+                <Tooltip cursor={{ fill: 'transparent' }} formatter={(v: number) => formatAmount(v)} />
+                <Bar dataKey="Planned" radius={[4, 4, 0, 0]} onMouseEnter={(_, idx) => setHoverIdx(idx)}>
+                  {barData.map((_, i) => (
+                    <Cell key={`p-${i}`} fill="hsl(217, 91%, 60%)"
+                      fillOpacity={hoverIdx === null || hoverIdx === i ? 1 : 0.2} />
+                  ))}
+                </Bar>
+                <Bar dataKey="Spent" radius={[4, 4, 0, 0]} onMouseEnter={(_, idx) => setHoverIdx(idx)}>
+                  {barData.map((_, i) => (
+                    <Cell key={`s-${i}`} fill="hsl(152, 60%, 52%)"
+                      fillOpacity={hoverIdx === null || hoverIdx === i ? 1 : 0.2} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </CardContent>

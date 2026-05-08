@@ -65,17 +65,8 @@ const DEFAULT_BUDGET_ROWS = [
   { source: 'Food' },
 ];
 
-const DEFAULT_INCOMING_ROWS = [
-  { source: 'Bank Account 1', kind: 'bank' },
-  { source: 'Bank Account 2', kind: 'bank' },
-  { source: 'Bank Account 3', kind: 'bank' },
-  { source: 'From Others', kind: 'from_others' },
-];
-
-const DEFAULT_OUTGOING_ROWS = [
-  { category: 'Credit Card 1', kind: 'credit_card' },
-  { category: 'Credit Card 2', kind: 'credit_card' },
-];
+const DEFAULT_INCOMING_ROWS: { source: string; kind: string }[] = [];
+const DEFAULT_OUTGOING_ROWS: { category: string; kind: string }[] = [];
 
 export function useSalaryBudget(month?: number, year?: number) {
   const { user } = useAuth();
