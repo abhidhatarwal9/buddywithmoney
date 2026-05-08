@@ -327,12 +327,22 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           <CardContent className="p-4">
             <p className="text-sm font-semibold mb-3 text-foreground">Planned vs Spent</p>
             <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={barData}>
+              <BarChart data={barData} onMouseLeave={() => setHoverIdx(null)}>
                 <XAxis dataKey="name" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(v: number) => formatAmount(v)} />
-                <Bar dataKey="Planned" fill="hsl(217, 91%, 60%)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Spent" fill="hsl(152, 60%, 52%)" radius={[4, 4, 0, 0]} />
+                <Tooltip cursor={{ fill: 'transparent' }} formatter={(v: number) => formatAmount(v)} />
+                <Bar dataKey="Planned" radius={[4, 4, 0, 0]} onMouseEnter={(_, idx) => setHoverIdx(idx)}>
+                  {barData.map((_, i) => (
+                    <Cell key={`p-${i}`} fill="hsl(217, 91%, 60%)"
+                      fillOpacity={hoverIdx === null || hoverIdx === i ? 1 : 0.2} />
+                  ))}
+                </Bar>
+                <Bar dataKey="Spent" radius={[4, 4, 0, 0]} onMouseEnter={(_, idx) => setHoverIdx(idx)}>
+                  {barData.map((_, i) => (
+                    <Cell key={`s-${i}`} fill="hsl(152, 60%, 52%)"
+                      fillOpacity={hoverIdx === null || hoverIdx === i ? 1 : 0.2} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
