@@ -10,7 +10,6 @@ import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveCo
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useState as useStateAlias } from 'react';
 import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
 import { useBadges } from '@/hooks/useBadges';
