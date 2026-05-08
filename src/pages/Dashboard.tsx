@@ -49,6 +49,7 @@ const Dashboard = () => {
   const { month, year, setMonth, setYear, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { formatAmount } = useCurrency();
   const [hideAmounts, setHideAmounts] = useState(false);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
