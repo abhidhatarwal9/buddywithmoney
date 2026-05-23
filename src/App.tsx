@@ -14,6 +14,8 @@ import Dashboard from "@/pages/Dashboard";
 import SalaryBudgetPage from "@/pages/SalaryBudget";
 import IncomingPage from "@/pages/Incoming";
 import TransactionsPage from "@/pages/Transactions";
+import TransactionFormPage from "@/pages/TransactionForm";
+import TransactionDetailPage from "@/pages/TransactionDetail";
 import OutgoingPage from "@/pages/Outgoing";
 import SavingsPage from "@/pages/Savings";
 import ProfilePage from "@/pages/Profile";
@@ -46,6 +48,9 @@ const App = () => (
                 <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/budget" element={<ProtectedRoute><SalaryBudgetPage /></ProtectedRoute>} />
                 <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
+                <Route path="/transactions/new" element={<ProtectedRoute><TransactionFormPage /></ProtectedRoute>} />
+                <Route path="/transactions/:id" element={<ProtectedRoute><TransactionDetailPage /></ProtectedRoute>} />
+                <Route path="/transactions/:id/edit" element={<ProtectedRoute><TransactionFormPage /></ProtectedRoute>} />
                 <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />
                 <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
                 <Route path="/incoming/ledger/:id" element={<ProtectedRoute><LedgerPage side="in" /></ProtectedRoute>} />
