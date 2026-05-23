@@ -32,7 +32,6 @@ const SYSTEM_BADGE_CHECKS: Record<string, (ctx: any) => boolean> = {
 };
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
-  const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
