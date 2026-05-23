@@ -204,7 +204,7 @@ function BudgetCalendar({ month, year, cycleStart, cycleEnd, categories, transac
             const baseColor = dom ? colorMap.get(dom) || 'bg-muted' : 'bg-muted/30';
             return (
               <div key={key} className="aspect-square rounded-lg relative overflow-hidden border border-border/30">
-                <div className={`absolute inset-0 ${baseColor} opacity-${dom ? '70' : '20'}`} />
+                <div className={`absolute inset-0 ${baseColor} ${dom ? 'opacity-70' : 'opacity-20'}`} />
                 <div className="relative z-10 flex flex-col items-center justify-center h-full">
                   <span className="text-[10px] font-bold text-foreground">{d.getDate()}</span>
                   {cats.length > 1 && (
