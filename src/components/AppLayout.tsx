@@ -1,17 +1,13 @@
-import { useAuth } from '@/contexts/AuthContext';
-import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
+
+
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, LogOut, User, Heart, Menu, FileSpreadsheet, Moon, Sun, PiggyBank, Globe, FileText, Award, Trash2 } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu } from 'lucide-react';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import { cn } from '@/lib/utils';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
-import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
-import { Switch } from '@/components/ui/switch';
-import { useTheme } from '@/hooks/useTheme';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
 import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
@@ -36,7 +32,6 @@ const SYSTEM_BADGE_CHECKS: Record<string, (ctx: any) => boolean> = {
 };
 
 const AppLayout = ({ children }: { children: React.ReactNode }) => {
-  const { signOut } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
@@ -47,21 +42,11 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
   const actualMap = useActualByCategory(transactions.data);
-  const { theme, toggleTheme } = useTheme();
-  const { currency, setCurrencyCode } = useCurrency();
   const [badgesOpen, setBadgesOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const badgesHook = useBadges();
 
   useSwipeNavigation();
-
-  const handleExport = (format: 'excel' | 'pdf') => {
-    if (format === 'pdf') {
-      exportAllToPDF(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap);
-    } else {
-      exportAllToExcel(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap);
-    }
-  };
 
   // Compute badge context
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
@@ -129,21 +114,6 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <span className="font-bold text-foreground text-base sm:hidden">BWM</span>
         </button>
         <div className="flex items-center gap-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="text-muted-foreground hover:text-foreground transition-colors" title="Export">
-                <FileSpreadsheet className="w-5 h-5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleExport('excel')} className="gap-2">
-                <FileSpreadsheet className="w-4 h-4" /><span>Export to Excel</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleExport('pdf')} className="gap-2">
-                <FileText className="w-4 h-4" /><span>Export to PDF</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           <button onClick={() => navigate('/menu')} className="text-muted-foreground hover:text-foreground transition-all p-2 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
             <Menu className="w-8 h-8" />
           </button>
