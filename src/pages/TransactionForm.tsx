@@ -1,0 +1,186 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTransactions, useSalaryBudget, useOutgoing, useIncoming, type Transaction } from '@/hooks/useBudgetData';
+import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
+import { useMonthYear } from '@/contexts/MonthYearContext';
+import { supabase } from '@/integrations/supabase/client';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import DetailPageShell from '@/components/DetailPageShell';
+import DatePickerField from '@/components/DatePickerField';
+import { toast } from 'sonner';
+
+const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
+
+export default function TransactionFormPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const editing = !!id;
+  const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
+  const { add, update } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
+  const { data: categories } = useSalaryBudget(month, year);
+  const { data: incomingRows } = useIncoming(month, year);
+  const { data: outgoingRows } = useOutgoing(month, year);
+  const { currency } = useCurrency();
+
+  const [form, setForm] = useState({
+    category_id: '', category_name: '',
+    date: new Date().toISOString().split('T')[0],
+    amount: '', payment_method: 'Cash', notes: '', tx_currency: currency.code,
+    deduct_from_id: '', deduct_from_name: '',
+    to_be_paid_id: '', to_be_paid_name: '',
+  });
+  const [original, setOriginal] = useState<Transaction | null>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    (async () => {
+      const { data } = await supabase.from('transactions').select('*').eq('id', id!).maybeSingle();
+      if (data) {
+        setOriginal(data as Transaction);
+        setForm({
+          category_id: (data.category_id as string) || '',
+          category_name: data.category_name,
+          date: data.date,
+          amount: String(data.amount),
+          payment_method: data.payment_method,
+          notes: data.notes || '',
+          tx_currency: currency.code,
+          deduct_from_id: (data as any).deduct_from_id || '',
+          deduct_from_name: (data as any).deduct_from_name || '',
+          to_be_paid_id: (data as any).to_be_paid_id || '',
+          to_be_paid_name: (data as any).to_be_paid_name || '',
+        });
+      }
+    })();
+  }, [editing, id, currency.code]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.category_name) return toast.error('Pick a category');
+    const amount = Number(Number(form.amount).toFixed(3));
+    const payload: any = {
+      category_id: form.category_id || null,
+      category_name: form.category_name,
+      date: form.date,
+      amount,
+      payment_method: form.payment_method,
+      notes: form.notes || null,
+      deduct_from_id: form.deduct_from_id || null,
+      deduct_from_name: form.deduct_from_name || null,
+      to_be_paid_id: form.to_be_paid_id || null,
+      to_be_paid_name: form.to_be_paid_name || null,
+    };
+    if (editing && original) {
+      await update.mutateAsync({ ...payload, id: original.id });
+      nav(`/transactions/${original.id}`, { replace: true });
+    } else {
+      await add.mutateAsync(payload);
+      nav('/transactions', { replace: true });
+    }
+  };
+
+  const txSymbol = CURRENCIES.find(c => c.code === form.tx_currency)?.symbol || currency.symbol;
+
+  return (
+    <DetailPageShell title={editing ? 'Edit Transaction' : 'Add Transaction'} closeTo="/transactions">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Big amount */}
+        <div className="rounded-3xl bg-gradient-to-br from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 p-5 border border-border/40">
+          <p className="text-[10px] uppercase tracking-wide text-muted-foreground text-center">Amount</p>
+          <div className="flex items-center justify-center gap-2 mt-1">
+            <span className="text-3xl font-bold text-muted-foreground">{txSymbol}</span>
+            <Input
+              type="number" inputMode="decimal" step="0.001" min="0" required
+              value={form.amount}
+              onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
+              className="border-0 bg-transparent text-4xl font-bold text-center h-14 p-0 focus-visible:ring-0 shadow-none"
+              placeholder="0.000"
+            />
+          </div>
+          <div className="mt-2">
+            <Select value={form.tx_currency} onValueChange={v => setForm(f => ({ ...f, tx_currency: v }))}>
+              <SelectTrigger className="h-8 text-xs w-32 mx-auto"><SelectValue /></SelectTrigger>
+              <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <Field label="Category">
+          <Select value={form.category_id} onValueChange={v => {
+            const c = categories?.find(x => x.id === v);
+            setForm(f => ({ ...f, category_id: v, category_name: c?.source || '' }));
+          }}>
+            <SelectTrigger className="h-10"><SelectValue placeholder="Select category" /></SelectTrigger>
+            <SelectContent>
+              {categories?.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="Date">
+          <DatePickerField value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="h-10 text-sm" />
+        </Field>
+
+        <Field label="Payment Method">
+          <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
+            <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+            <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="Deduct From">
+          <Select
+            value={form.deduct_from_id || 'none'}
+            onValueChange={v => {
+              if (v === 'none') return setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' }));
+              const r = incomingRows?.find(x => x.id === v);
+              setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r?.source || '' }));
+            }}
+          >
+            <SelectTrigger className="h-10"><SelectValue placeholder="Bank / Voucher / Ledger" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None —</SelectItem>
+              {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="To Be Paid">
+          <Select
+            value={form.to_be_paid_id || 'none'}
+            onValueChange={v => {
+              if (v === 'none') return setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' }));
+              const r = outgoingRows?.find(x => x.id === v);
+              setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r?.category || '' }));
+            }}
+          >
+            <SelectTrigger className="h-10"><SelectValue placeholder="Credit Card / Borrowed" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None —</SelectItem>
+              {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+
+        <Field label="Notes">
+          <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-10" placeholder="Optional" />
+        </Field>
+
+        <Button type="submit" className="w-full h-12 mt-2 rounded-2xl text-base font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
+          {editing ? 'Save Changes' : 'Add Transaction'}
+        </Button>
+      </form>
+    </DetailPageShell>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
+      {children}
+    </div>
+  );
+}
