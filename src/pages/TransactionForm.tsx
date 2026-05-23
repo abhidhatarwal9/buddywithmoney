@@ -23,8 +23,46 @@ export default function TransactionFormPage() {
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { add, update } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const { data: categories } = useSalaryBudget(month, year);
-  const { data: incomingRows } = useIncoming(month, year);
-  const { data: outgoingRows } = useOutgoing(month, year);
+  const { user } = useAuth();
+  const inLedgers = useCustomLedgers('in');
+  const outLedgers = useCustomLedgers('out');
+
+  // Bank Accounts + Vouchers entries (for "Deduct From")
+  const deductLedgerIds = (inLedgers.data || [])
+    .filter(l => ['bank accounts', 'vouchers'].includes(l.name.toLowerCase()))
+    .map(l => ({ id: l.id, name: l.name }));
+  // Credit Card Bills entries (for "To Be Paid")
+  const paidLedgerIds = (outLedgers.data || [])
+    .filter(l => ['credit card bills'].includes(l.name.toLowerCase()))
+    .map(l => ({ id: l.id, name: l.name }));
+
+  const { data: deductEntries } = useQuery({
+    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(',')],
+    queryFn: async () => {
+      if (deductLedgerIds.length === 0) return [];
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('id, person_name, amount, custom_ledger_id')
+        .in('custom_ledger_id', deductLedgerIds.map(l => l.id));
+      if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!user && deductLedgerIds.length > 0,
+  });
+
+  const { data: paidEntries } = useQuery({
+    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(',')],
+    queryFn: async () => {
+      if (paidLedgerIds.length === 0) return [];
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('id, person_name, amount, custom_ledger_id')
+        .in('custom_ledger_id', paidLedgerIds.map(l => l.id));
+      if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!user && paidLedgerIds.length > 0,
+  });
+
+  const ledgerName = (id: string, list: { id: string; name: string }[]) => list.find(l => l.id === id)?.name || '';
   const { currency } = useCurrency();
 
   const [form, setForm] = useState({
