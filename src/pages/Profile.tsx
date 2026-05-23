@@ -129,12 +129,31 @@ const ProfilePage = () => {
             <Input value={form.display_name} onChange={e => setForm(f => ({ ...f, display_name: e.target.value }))} placeholder="Your name" className="rounded-xl" />
           </Field>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 min-w-0">
             <Field label="Date of Birth">
-              <Input type="date" value={form.date_of_birth} onChange={e => setForm(f => ({ ...f, date_of_birth: e.target.value }))} className="rounded-xl w-full" />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal rounded-xl h-10 px-3", !form.date_of_birth && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                    <span className="truncate">{form.date_of_birth ? format(new Date(form.date_of_birth), 'd MMM yyyy') : 'Pick date'}</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={form.date_of_birth ? new Date(form.date_of_birth) : undefined}
+                    onSelect={(d) => d && setForm(f => ({ ...f, date_of_birth: format(d, 'yyyy-MM-dd') }))}
+                    captionLayout="dropdown-buttons"
+                    fromYear={1920}
+                    toYear={new Date().getFullYear()}
+                    disabled={(d) => d > new Date() || d < new Date('1900-01-01')}
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
             </Field>
             <Field label="Age">
-              <Input value={age !== null ? `${age} years` : ''} readOnly className="bg-muted/40 rounded-xl w-full" />
+              <Input value={age !== null ? `${age} yrs` : ''} readOnly className="bg-muted/40 rounded-xl w-full h-10" />
             </Field>
           </div>
 
@@ -154,6 +173,65 @@ const ProfilePage = () => {
             <Save className="w-5 h-5" />
             {saving ? 'Saving...' : 'Save Profile'}
           </Button>
+        </CardContent>
+      </Card>
+
+      {/* Account actions */}
+      <Card className="border-0 shadow-md rounded-3xl">
+        <CardContent className="p-5 space-y-3">
+          <Button
+            variant="outline"
+            className="w-full h-12 gap-2 rounded-2xl"
+            onClick={async () => {
+              if (!user?.email) return;
+              const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+                redirectTo: `${window.location.origin}/auth/reset`,
+              });
+              if (error) toast.error(error.message);
+              else {
+                toast.success('OTP sent to your email');
+                nav(`/auth/reset?email=${encodeURIComponent(user.email)}`);
+              }
+            }}
+          >
+            <KeyRound className="w-4 h-4" /> Reset Password
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Danger zone */}
+      <Card className="border-destructive/30 shadow-md rounded-3xl">
+        <CardContent className="p-5 space-y-3">
+          <p className="text-xs font-semibold text-destructive uppercase tracking-wide">Danger Zone</p>
+          {!confirmDelete ? (
+            <Button variant="destructive" className="w-full h-12 gap-2 rounded-2xl" onClick={() => setConfirmDelete(true)}>
+              <Trash2 className="w-4 h-4" /> Delete Account
+            </Button>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                This permanently deletes ALL your data and the account itself. You can sign up again with the same email afterward. This cannot be undone.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="outline" className="rounded-xl" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</Button>
+                <Button
+                  variant="destructive"
+                  className="rounded-xl"
+                  disabled={deleting}
+                  onClick={async () => {
+                    setDeleting(true);
+                    const { error } = await supabase.functions.invoke('delete-account');
+                    if (error) { toast.error(error.message); setDeleting(false); return; }
+                    await supabase.auth.signOut();
+                    toast.success('Account deleted');
+                    nav('/auth', { replace: true });
+                  }}
+                >
+                  {deleting ? 'Deleting...' : 'Yes, delete forever'}
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
