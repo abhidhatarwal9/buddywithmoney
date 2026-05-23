@@ -30,7 +30,12 @@ export default function DatePickerField({ value, onChange, placeholder = 'Pick d
           <span className="truncate">{value ? format(new Date(value), 'd MMM yy') : placeholder}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        className="p-0 w-[calc(100vw-1rem)] max-w-[340px] rounded-2xl"
+        align="start"
+        sideOffset={4}
+        collisionPadding={8}
+      >
         <Calendar
           mode="single"
           selected={value ? new Date(value) : undefined}
@@ -38,7 +43,7 @@ export default function DatePickerField({ value, onChange, placeholder = 'Pick d
           captionLayout="dropdown-buttons"
           fromYear={fromYear ?? 2000}
           toYear={toYear ?? new Date().getFullYear() + 5}
-          className={cn('p-3 pointer-events-auto')}
+          className={cn('p-2 pointer-events-auto w-full')}
         />
       </PopoverContent>
     </Popover>

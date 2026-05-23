@@ -262,20 +262,28 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
     enabled: !!user,
   });
 
-  // Apply linked-row side effects (deduct from incoming, add to outgoing)
+  // Apply linked-row side effects (deduct from incoming/ledger_entries, add to outgoing/ledger_entries)
   const applyLinks = async (deductFromId: string | null | undefined, toBePaidId: string | null | undefined, amount: number, sign: 1 | -1) => {
     if (deductFromId) {
       const { data: row } = await supabase.from('incoming').select('amount').eq('id', deductFromId).maybeSingle();
       if (row) {
-        const newAmt = Number(row.amount) - sign * amount;
-        await supabase.from('incoming').update({ amount: newAmt }).eq('id', deductFromId);
+        await supabase.from('incoming').update({ amount: Number(row.amount) - sign * amount }).eq('id', deductFromId);
+      } else {
+        const { data: entry } = await supabase.from('ledger_entries' as any).select('amount').eq('id', deductFromId).maybeSingle();
+        if (entry) {
+          await supabase.from('ledger_entries' as any).update({ amount: Number((entry as any).amount) - sign * amount } as any).eq('id', deductFromId);
+        }
       }
     }
     if (toBePaidId) {
       const { data: row } = await supabase.from('outgoing').select('amount').eq('id', toBePaidId).maybeSingle();
       if (row) {
-        const newAmt = Number(row.amount) + sign * amount;
-        await supabase.from('outgoing').update({ amount: newAmt }).eq('id', toBePaidId);
+        await supabase.from('outgoing').update({ amount: Number(row.amount) + sign * amount }).eq('id', toBePaidId);
+      } else {
+        const { data: entry } = await supabase.from('ledger_entries' as any).select('amount').eq('id', toBePaidId).maybeSingle();
+        if (entry) {
+          await supabase.from('ledger_entries' as any).update({ amount: Number((entry as any).amount) + sign * amount } as any).eq('id', toBePaidId);
+        }
       }
     }
   };
@@ -290,6 +298,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 
@@ -309,6 +320,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 
@@ -325,6 +339,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSalaryBudget, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
@@ -9,39 +10,19 @@ import { Plus, Copy, ChevronRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 
 const SalaryBudgetPage = () => {
+  const nav = useNavigate();
   const { month, year, label, cycleStart, cycleEnd, useCycle, salaryDate } = useMonthYear();
-  const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
+  const { data: rows, isLoading } = useSalaryBudget(month, year);
   const { data: transactions } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const actualMap = useActualByCategory(transactions);
   const { formatAmount } = useCurrency();
   const { user } = useAuth();
   const [copying, setCopying] = useState(false);
-  const [detail, setDetail] = useState<EntryDetailValue | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
 
-  const openRow = (row: any) => {
-    setActiveId(row.id);
-    setDetail({ id: row.id, name: row.source, amount: Number(row.planned) });
-    setDetailOpen(true);
-  };
-  const openAdd = () => { setActiveId(null); setDetail({ name: '', amount: 0 }); setDetailOpen(true); };
-
-  const handleSave = (next: EntryDetailValue) => {
-    // Prevent duplicate category names within current month
-    const nameLower = next.name.trim().toLowerCase();
-    const dup = (rows || []).some(r => r.id !== next.id && r.source.trim().toLowerCase() === nameLower);
-    if (dup) {
-      toast.error(`A category named "${next.name}" already exists for this month.`);
-      return;
-    }
-    if (next.id) upsert.mutate({ id: next.id, source: next.name, planned: next.amount });
-    else upsert.mutate({ source: next.name, planned: next.amount });
-  };
-  const handleDelete = () => { if (activeId) remove.mutate(activeId); };
+  const openRow = (row: any) => nav(`/budget/${row.id}`);
+  const openAdd = () => nav('/budget/new');
 
   const copyFromLastMonth = async () => {
     if (!user) return;
@@ -139,14 +120,6 @@ const SalaryBudgetPage = () => {
         </CardContent>
       </Card>
 
-      <EntryDetailDialog
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        kind="budget"
-        value={detail}
-        onSave={handleSave}
-        onDelete={activeId ? handleDelete : undefined}
-      />
     </div>
   );
 };

@@ -18,7 +18,11 @@ import TransactionFormPage from "@/pages/TransactionForm";
 import TransactionDetailPage from "@/pages/TransactionDetail";
 import OutgoingPage from "@/pages/Outgoing";
 import SavingsPage from "@/pages/Savings";
+import SavingsThisMonth from "@/pages/SavingsThisMonth";
+import SavingsAllTime from "@/pages/SavingsAllTime";
 import ProfilePage from "@/pages/Profile";
+import MenuPage from "@/pages/MenuPage";
+import BudgetEntryForm from "@/pages/BudgetEntryForm";
 import Founder from "@/pages/Founder";
 import LedgerPage from "@/pages/LedgerPage";
 import NotFound from "./pages/NotFound.tsx";
@@ -47,6 +51,11 @@ const App = () => (
                 <Route path="/auth/reset" element={<ResetPassword />} />
                 <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/budget" element={<ProtectedRoute><SalaryBudgetPage /></ProtectedRoute>} />
+                <Route path="/budget/new" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
+                <Route path="/budget/:id" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
+                <Route path="/menu" element={<ProtectedRoute><MenuPage /></ProtectedRoute>} />
+                <Route path="/savings/this-month" element={<ProtectedRoute><SavingsThisMonth /></ProtectedRoute>} />
+                <Route path="/savings/all-time" element={<ProtectedRoute><SavingsAllTime /></ProtectedRoute>} />
                 <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
                 <Route path="/transactions/new" element={<ProtectedRoute><TransactionFormPage /></ProtectedRoute>} />
                 <Route path="/transactions/:id" element={<ProtectedRoute><TransactionDetailPage /></ProtectedRoute>} />

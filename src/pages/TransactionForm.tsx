@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useTransactions, useSalaryBudget, useOutgoing, useIncoming, type Transaction } from '@/hooks/useBudgetData';
+import { useTransactions, useSalaryBudget, type Transaction } from '@/hooks/useBudgetData';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
+import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -20,8 +23,46 @@ export default function TransactionFormPage() {
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { add, update } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const { data: categories } = useSalaryBudget(month, year);
-  const { data: incomingRows } = useIncoming(month, year);
-  const { data: outgoingRows } = useOutgoing(month, year);
+  const { user } = useAuth();
+  const inLedgers = useCustomLedgers('in');
+  const outLedgers = useCustomLedgers('out');
+
+  // Bank Accounts + Vouchers entries (for "Deduct From")
+  const deductLedgerIds = (inLedgers.data || [])
+    .filter(l => ['bank accounts', 'vouchers'].includes(l.name.toLowerCase()))
+    .map(l => ({ id: l.id, name: l.name }));
+  // Credit Card Bills entries (for "To Be Paid")
+  const paidLedgerIds = (outLedgers.data || [])
+    .filter(l => ['credit card bills'].includes(l.name.toLowerCase()))
+    .map(l => ({ id: l.id, name: l.name }));
+
+  const { data: deductEntries } = useQuery({
+    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(',')],
+    queryFn: async () => {
+      if (deductLedgerIds.length === 0) return [];
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('id, person_name, amount, custom_ledger_id')
+        .in('custom_ledger_id', deductLedgerIds.map(l => l.id));
+      if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!user && deductLedgerIds.length > 0,
+  });
+
+  const { data: paidEntries } = useQuery({
+    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(',')],
+    queryFn: async () => {
+      if (paidLedgerIds.length === 0) return [];
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('id, person_name, amount, custom_ledger_id')
+        .in('custom_ledger_id', paidLedgerIds.map(l => l.id));
+      if (error) throw error;
+      return data as any[];
+    },
+    enabled: !!user && paidLedgerIds.length > 0,
+  });
+
+  const ledgerName = (id: string, list: { id: string; name: string }[]) => list.find(l => l.id === id)?.name || '';
   const { currency } = useCurrency();
 
   const [form, setForm] = useState({
@@ -135,14 +176,26 @@ export default function TransactionFormPage() {
             value={form.deduct_from_id || 'none'}
             onValueChange={v => {
               if (v === 'none') return setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' }));
-              const r = incomingRows?.find(x => x.id === v);
-              setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r?.source || '' }));
+              const r = deductEntries?.find(x => x.id === v);
+              const lname = ledgerName(r?.custom_ledger_id, deductLedgerIds);
+              setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
             }}
           >
-            <SelectTrigger className="h-10"><SelectValue placeholder="Bank / Voucher / Ledger" /></SelectTrigger>
+            <SelectTrigger className="h-10"><SelectValue placeholder="Bank Account / Voucher" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">— None —</SelectItem>
-              {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
+              {deductLedgerIds.map(l => {
+                const entries = (deductEntries || []).filter(e => e.custom_ledger_id === l.id);
+                if (entries.length === 0) return null;
+                return (
+                  <div key={l.id}>
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                    {entries.map(e => (
+                      <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                    ))}
+                  </div>
+                );
+              })}
             </SelectContent>
           </Select>
         </Field>
@@ -152,14 +205,26 @@ export default function TransactionFormPage() {
             value={form.to_be_paid_id || 'none'}
             onValueChange={v => {
               if (v === 'none') return setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' }));
-              const r = outgoingRows?.find(x => x.id === v);
-              setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r?.category || '' }));
+              const r = paidEntries?.find(x => x.id === v);
+              const lname = ledgerName(r?.custom_ledger_id, paidLedgerIds);
+              setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
             }}
           >
-            <SelectTrigger className="h-10"><SelectValue placeholder="Credit Card / Borrowed" /></SelectTrigger>
+            <SelectTrigger className="h-10"><SelectValue placeholder="Credit Card" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">— None —</SelectItem>
-              {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
+              {paidLedgerIds.map(l => {
+                const entries = (paidEntries || []).filter(e => e.custom_ledger_id === l.id);
+                if (entries.length === 0) return null;
+                return (
+                  <div key={l.id}>
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                    {entries.map(e => (
+                      <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                    ))}
+                  </div>
+                );
+              })}
             </SelectContent>
           </Select>
         </Field>
