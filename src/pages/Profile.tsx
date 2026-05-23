@@ -5,11 +5,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { User, Save, Camera, CalendarClock, Phone, Wallet, AtSign, Sparkles } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { User, Save, Camera, CalendarClock, Phone, Wallet, AtSign, Sparkles, KeyRound, Trash2, CalendarIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { useNavigate } from 'react-router-dom';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const ProfilePage = () => {
   const { user } = useAuth();
+  const nav = useNavigate();
+  const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { setSalaryDate: setCycleSalaryDate } = useMonthYear();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
