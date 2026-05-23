@@ -230,4 +230,17 @@ function Field({ icon: Icon, label, hint, children }: { icon?: any; label: strin
   );
 }
 
+function DobButton({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)} className={cn("w-full justify-start text-left font-normal rounded-xl h-10 px-3", !value && "text-muted-foreground")}>
+        <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+        <span className="truncate">{value ? format(new Date(value), 'd MMM yyyy') : 'Pick date'}</span>
+      </Button>
+      <WheelDatePicker open={open} onOpenChange={setOpen} value={value} onChange={onChange} fromYear={1920} toYear={new Date().getFullYear()} title="Date of Birth" />
+    </>
+  );
+}
+
 export default ProfilePage;
