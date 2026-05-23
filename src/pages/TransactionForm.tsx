@@ -176,14 +176,26 @@ export default function TransactionFormPage() {
             value={form.deduct_from_id || 'none'}
             onValueChange={v => {
               if (v === 'none') return setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' }));
-              const r = incomingRows?.find(x => x.id === v);
-              setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r?.source || '' }));
+              const r = deductEntries?.find(x => x.id === v);
+              const lname = ledgerName(r?.custom_ledger_id, deductLedgerIds);
+              setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
             }}
           >
-            <SelectTrigger className="h-10"><SelectValue placeholder="Bank / Voucher / Ledger" /></SelectTrigger>
+            <SelectTrigger className="h-10"><SelectValue placeholder="Bank Account / Voucher" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">— None —</SelectItem>
-              {incomingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.source}</SelectItem>)}
+              {deductLedgerIds.map(l => {
+                const entries = (deductEntries || []).filter(e => e.custom_ledger_id === l.id);
+                if (entries.length === 0) return null;
+                return (
+                  <div key={l.id}>
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                    {entries.map(e => (
+                      <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                    ))}
+                  </div>
+                );
+              })}
             </SelectContent>
           </Select>
         </Field>
@@ -193,14 +205,26 @@ export default function TransactionFormPage() {
             value={form.to_be_paid_id || 'none'}
             onValueChange={v => {
               if (v === 'none') return setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' }));
-              const r = outgoingRows?.find(x => x.id === v);
-              setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r?.category || '' }));
+              const r = paidEntries?.find(x => x.id === v);
+              const lname = ledgerName(r?.custom_ledger_id, paidLedgerIds);
+              setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
             }}
           >
-            <SelectTrigger className="h-10"><SelectValue placeholder="Credit Card / Borrowed" /></SelectTrigger>
+            <SelectTrigger className="h-10"><SelectValue placeholder="Credit Card" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">— None —</SelectItem>
-              {outgoingRows?.map(r => <SelectItem key={r.id} value={r.id}>{r.category}</SelectItem>)}
+              {paidLedgerIds.map(l => {
+                const entries = (paidEntries || []).filter(e => e.custom_ledger_id === l.id);
+                if (entries.length === 0) return null;
+                return (
+                  <div key={l.id}>
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                    {entries.map(e => (
+                      <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                    ))}
+                  </div>
+                );
+              })}
             </SelectContent>
           </Select>
         </Field>
