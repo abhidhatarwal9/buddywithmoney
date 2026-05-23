@@ -129,21 +129,6 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <span className="font-bold text-foreground text-base sm:hidden">BWM</span>
         </button>
         <div className="flex items-center gap-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="text-muted-foreground hover:text-foreground transition-colors" title="Export">
-                <FileSpreadsheet className="w-5 h-5" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => handleExport('excel')} className="gap-2">
-                <FileSpreadsheet className="w-4 h-4" /><span>Export to Excel</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => handleExport('pdf')} className="gap-2">
-                <FileText className="w-4 h-4" /><span>Export to PDF</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
           <button onClick={() => navigate('/menu')} className="text-muted-foreground hover:text-foreground transition-all p-2 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
             <Menu className="w-8 h-8" />
           </button>
