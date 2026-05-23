@@ -1,0 +1,117 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import DetailPageShell from '@/components/DetailPageShell';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
+import { useTheme } from '@/hooks/useTheme';
+import {
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert,
+} from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import ClearDataDialog from '@/components/ClearDataDialog';
+import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
+import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
+import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
+import { useMonthYear } from '@/contexts/MonthYearContext';
+import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
+import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+
+function Row({ icon: Icon, label, onClick, right, danger }: any) {
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-card hover:bg-muted/60 active:scale-[0.98] transition border border-border/40 ${danger ? 'text-destructive' : 'text-foreground'}`}
+    >
+      <Icon className="w-5 h-5 shrink-0" />
+      <span className="flex-1 text-left font-medium text-sm">{label}</span>
+      {right ?? <ChevronRight className="w-4 h-4 text-muted-foreground" />}
+    </button>
+  );
+}
+
+export default function MenuPage() {
+  const nav = useNavigate();
+  const { signOut } = useAuth();
+  const { currency, setCurrencyCode } = useCurrency();
+  const { theme, toggleTheme } = useTheme();
+  const [clearOpen, setClearOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
+  const badgesHook = useBadges();
+
+  const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
+  const budget = useSalaryBudget(month, year);
+  const incoming = useIncoming(month, year);
+  const outgoing = useOutgoing(month, year);
+  const transactions = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
+  const inLedgers = useCustomLedgers('in');
+  const outLedgers = useCustomLedgers('out');
+  const actualMap = useActualByCategory(transactions.data);
+
+  const exportNow = async (kind: 'excel' | 'pdf') => {
+    const all = [...(inLedgers.data || []), ...(outLedgers.data || [])];
+    const { data: entries } = await supabase.from('ledger_entries' as any).select('*');
+    const ledgerDetail = all.map(l => ({
+      ledger: l.name,
+      side: l.side,
+      entries: ((entries as any[]) || []).filter(e => e.custom_ledger_id === l.id),
+    }));
+    if (kind === 'excel') exportAllToExcel(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail);
+    else exportAllToPDF(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail);
+  };
+
+  const earnedRows = badgesHook.data || [];
+  const earnedMap = new Map(earnedRows.map(b => [b.code, b]));
+  const systemDefs: BadgeDef[] = SYSTEM_BADGES.map(def => {
+    const row = earnedMap.get(def.code);
+    return { id: def.code, label: `${def.icon} ${def.name}`, desc: def.description, detail: def.description, earned: !!row, icon: def.icon, name: def.name };
+  });
+  const aiOnly: BadgeDef[] = earnedRows.filter(r => !SYSTEM_BADGES.some(s => s.code === r.code)).map(r => ({
+    id: r.code, label: `${r.icon || '🏅'} ${r.name}`, desc: r.description || '', detail: r.description || '', earned: true, icon: r.icon || '🏅', name: r.name,
+  }));
+
+  const deleteAccount = async () => {
+    if (!confirm('Permanently delete your account and all data? This cannot be undone.')) return;
+    const { error } = await supabase.functions.invoke('delete-account');
+    if (error) return toast.error('Failed to delete account');
+    toast.success('Account deleted');
+    await signOut();
+  };
+
+  return (
+    <DetailPageShell title="Menu" closeTo="/">
+      <div className="space-y-2.5">
+        <Row icon={User} label="Profile" onClick={() => nav('/profile')} />
+        <Row icon={Award} label="Badges" onClick={() => setBadgesOpen(true)} />
+        <Row icon={Globe} label={`Currency (${currency.code})`} onClick={() => setCurrencyOpen(v => !v)} />
+        {currencyOpen && (
+          <div className="grid grid-cols-2 gap-2 px-1">
+            {CURRENCIES.map(c => (
+              <button key={c.code} onClick={() => { setCurrencyCode(c.code); setCurrencyOpen(false); }}
+                className={`px-3 py-2 rounded-xl text-xs border ${c.code === currency.code ? 'bg-primary/10 border-primary/40' : 'border-border/40 hover:bg-muted/60'}`}>
+                <span className="font-semibold mr-1">{c.symbol}</span>{c.code}
+              </button>
+            ))}
+          </div>
+        )}
+        <Row
+          icon={theme === 'dark' ? Sun : Moon}
+          label="Dark Mode"
+          onClick={toggleTheme}
+          right={<Switch checked={theme === 'dark'} />}
+        />
+        <Row icon={FileSpreadsheet} label="Export to Excel" onClick={() => exportNow('excel')} />
+        <Row icon={FileText} label="Export to PDF" onClick={() => exportNow('pdf')} />
+        <Row icon={Heart} label="Founder" onClick={() => nav('/founder')} />
+        <Row icon={Trash2} label="Clear Data" onClick={() => setClearOpen(true)} danger />
+        <Row icon={ShieldAlert} label="Delete Account" onClick={deleteAccount} danger />
+        <Row icon={LogOut} label="Logout" onClick={signOut} danger />
+      </div>
+
+      <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
+      <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={[...systemDefs, ...aiOnly]} />
+    </DetailPageShell>
+  );
+}
