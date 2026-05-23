@@ -130,26 +130,7 @@ const ProfilePage = () => {
 
           <div className="grid grid-cols-2 gap-3 min-w-0">
             <Field label="Date of Birth">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal rounded-xl h-10 px-3", !form.date_of_birth && "text-muted-foreground")}>
-                    <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                    <span className="truncate">{form.date_of_birth ? format(new Date(form.date_of_birth), 'd MMM yyyy') : 'Pick date'}</span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={form.date_of_birth ? new Date(form.date_of_birth) : undefined}
-                    onSelect={(d) => d && setForm(f => ({ ...f, date_of_birth: format(d, 'yyyy-MM-dd') }))}
-                    captionLayout="dropdown-buttons"
-                    fromYear={1920}
-                    toYear={new Date().getFullYear()}
-                    disabled={(d) => d > new Date() || d < new Date('1900-01-01')}
-                    className={cn("p-3 pointer-events-auto")}
-                  />
-                </PopoverContent>
-              </Popover>
+              <DobButton value={form.date_of_birth} onChange={(v) => setForm(f => ({ ...f, date_of_birth: v }))} />
             </Field>
             <Field label="Age">
               <Input value={age !== null ? `${age} yrs` : ''} readOnly className="bg-muted/40 rounded-xl w-full h-10" />
