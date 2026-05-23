@@ -120,14 +120,6 @@ const SalaryBudgetPage = () => {
         </CardContent>
       </Card>
 
-      <EntryDetailDialog
-        open={detailOpen}
-        onOpenChange={setDetailOpen}
-        kind="budget"
-        value={detail}
-        onSave={handleSave}
-        onDelete={activeId ? handleDelete : undefined}
-      />
     </div>
   );
 };
