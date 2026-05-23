@@ -42,9 +42,7 @@ BUDGET CHECKS: When asked about budgets or spending, look at the BUDGET STATUS l
 OUTPUT: Plain text only. NEVER use markdown — no asterisks (*), no hashes (#), no backticks, no double quotes (").
 
 BADGE AWARDS:
-You may award the user a NEW badge if their behavior clearly deserves it. Append EXACTLY ONE line to your reply on its own line:
-[BADGE: code|Name|emoji|short description]
-Only when truly earned. Do NOT award generic badges already auto-given (good_budgeter, great_saver, super_saver, investor, diversified, emergency_ready, income_tracker, frugal).
+Do NOT award badges. System auto-awards based on behavior. Never output a [BADGE: ...] line.
 
 Use the currency: ${currency}. Here's their current financial snapshot:\n${financialContext}`;
 
