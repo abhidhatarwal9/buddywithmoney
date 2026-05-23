@@ -1,5 +1,5 @@
 import { useAuth } from '@/contexts/AuthContext';
-import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
+
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu } from 'lucide-react';
