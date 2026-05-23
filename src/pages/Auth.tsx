@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Navigate } from 'react-router-dom';
+import { Navigate, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -55,6 +55,11 @@ const Auth = () => {
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'Please wait...' : isLogin ? 'Sign In' : 'Sign Up'}
             </Button>
+            {isLogin && (
+              <div className="text-right">
+                <Link to="/auth/forgot" className="text-xs text-primary hover:underline">Forgot password?</Link>
+              </div>
+            )}
           </form>
           <div className="relative my-4">
             <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div>
