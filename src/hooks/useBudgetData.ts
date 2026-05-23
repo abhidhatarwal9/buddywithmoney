@@ -298,6 +298,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 
@@ -317,6 +320,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 
@@ -333,6 +339,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['incoming'] });
       queryClient.invalidateQueries({ queryKey: ['outgoing'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+      queryClient.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
     },
   });
 
