@@ -43,21 +43,11 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const savings = useSavings(month, year);
   const allSavings = useAllSavings();
   const actualMap = useActualByCategory(transactions.data);
-  const { theme, toggleTheme } = useTheme();
-  const { currency, setCurrencyCode } = useCurrency();
   const [badgesOpen, setBadgesOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const badgesHook = useBadges();
 
   useSwipeNavigation();
-
-  const handleExport = (format: 'excel' | 'pdf') => {
-    if (format === 'pdf') {
-      exportAllToPDF(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap);
-    } else {
-      exportAllToExcel(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap);
-    }
-  };
 
   // Compute badge context
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
