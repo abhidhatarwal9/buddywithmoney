@@ -120,8 +120,120 @@ const SalaryBudgetPage = () => {
         </CardContent>
       </Card>
 
+      <BudgetCalendar
+        month={month}
+        year={year}
+        cycleStart={useCycle && salaryDate ? cycleStart : undefined}
+        cycleEnd={useCycle && salaryDate ? cycleEnd : undefined}
+        categories={(rows || []).map(r => r.source)}
+        transactions={transactions || []}
+      />
     </div>
   );
 };
+
+// ---------- Budget Calendar ----------
+const CAT_COLORS = [
+  'bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500',
+  'bg-violet-500', 'bg-teal-500', 'bg-pink-500', 'bg-orange-500',
+  'bg-indigo-500', 'bg-lime-500', 'bg-cyan-500', 'bg-fuchsia-500',
+];
+
+function BudgetCalendar({ month, year, cycleStart, cycleEnd, categories, transactions }: {
+  month: number; year: number; cycleStart?: Date; cycleEnd?: Date;
+  categories: string[]; transactions: any[];
+}) {
+  const [filter, setFilter] = useState<string>('all');
+  const colorMap = new Map<string, string>();
+  categories.forEach((c, i) => colorMap.set(c, CAT_COLORS[i % CAT_COLORS.length]));
+
+  // Build map: date -> { category -> sum }
+  const byDate = new Map<string, Record<string, number>>();
+  transactions.forEach(t => {
+    if (filter !== 'all' && t.category_name !== filter) return;
+    const d = t.date;
+    if (!byDate.has(d)) byDate.set(d, {});
+    const m = byDate.get(d)!;
+    m[t.category_name] = (m[t.category_name] || 0) + Number(t.amount);
+  });
+
+  // Determine cells to render
+  const start = cycleStart || new Date(year, month - 1, 1);
+  const end = cycleEnd || new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const days: Date[] = [];
+  const cur = new Date(start);
+  while (cur < end) { days.push(new Date(cur)); cur.setDate(cur.getDate() + 1); }
+
+  // Leading empty cells (align to weekday — week starts Mon)
+  const firstDow = (days[0]?.getDay() + 6) % 7; // 0=Mon
+  const leading = Array.from({ length: firstDow }, () => null);
+
+  const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const dominant = (rec: Record<string, number>) => {
+    let best: string | null = null; let max = 0;
+    Object.entries(rec).forEach(([k, v]) => { if (v > max) { max = v; best = k; } });
+    return best;
+  };
+
+  return (
+    <Card className="border-0 shadow-md bg-gradient-to-br from-card to-blue-50/20 dark:to-blue-950/10 rounded-2xl">
+      <CardContent className="p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="text-sm font-bold text-foreground">Spending Calendar</h2>
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="text-xs h-8 rounded-lg border border-border bg-background px-2 max-w-[55%] truncate"
+          >
+            <option value="all">All Categories</option>
+            {categories.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1 text-[10px] text-muted-foreground text-center font-semibold">
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <div key={i}>{d}</div>)}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {leading.map((_, i) => <div key={`l${i}`} />)}
+          {days.map(d => {
+            const key = fmt(d);
+            const rec = byDate.get(key);
+            const cats = rec ? Object.keys(rec) : [];
+            const dom = rec ? dominant(rec) : null;
+            const baseColor = dom ? colorMap.get(dom) || 'bg-muted' : 'bg-muted/30';
+            return (
+              <div key={key} className="aspect-square rounded-lg relative overflow-hidden border border-border/30">
+                <div className={`absolute inset-0 ${baseColor} opacity-${dom ? '70' : '20'}`} />
+                <div className="relative z-10 flex flex-col items-center justify-center h-full">
+                  <span className="text-[10px] font-bold text-foreground">{d.getDate()}</span>
+                  {cats.length > 1 && (
+                    <div className="flex gap-0.5 mt-0.5">
+                      {cats.slice(0, 3).map(c => (
+                        <span key={c} className={`w-1 h-1 rounded-full ${colorMap.get(c) || 'bg-muted'}`} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Legend */}
+        {categories.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border/40">
+            {categories.map(c => (
+              <div key={c} className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <span className={`w-2.5 h-2.5 rounded-sm ${colorMap.get(c)}`} />
+                <span className="truncate max-w-[80px]">{c}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default SalaryBudgetPage;
