@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSalaryBudget, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
@@ -9,9 +10,9 @@ import { Plus, Copy, ChevronRight } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 
 const SalaryBudgetPage = () => {
+  const nav = useNavigate();
   const { month, year, label, cycleStart, cycleEnd, useCycle, salaryDate } = useMonthYear();
   const { data: rows, isLoading, upsert, remove } = useSalaryBudget(month, year);
   const { data: transactions } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
