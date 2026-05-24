@@ -56,5 +56,14 @@ export function useBadges() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['badges'] }),
   });
 
-  return { ...query, award };
+  const revoke = useMutation({
+    mutationFn: async (code: string) => {
+      if (!user) return;
+      const { error } = await supabase.from('badges').delete().eq('user_id', user.id).eq('code', code);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['badges'] }),
+  });
+
+  return { ...query, award, revoke };
 }

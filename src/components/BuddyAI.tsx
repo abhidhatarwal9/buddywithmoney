@@ -22,6 +22,7 @@ function stripMarkdown(text: string): string {
   return text
     // Remove badge instruction lines so users don't see them
     .replace(/\[BADGE:[^\]]+\]/gi, '')
+    .replace(/\[BADGE_REMOVE:[^\]]+\]/gi, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
@@ -79,12 +80,18 @@ export default function BuddyAI({ financialContext }: Props) {
       if (error) throw error;
       const reply: string = stripMarkdown(data.reply);
       setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
-      // Detect a badge suggestion in AI reply (format: [BADGE: code|Name|icon|description])
+      // Detect badge award: [BADGE: code|Name|icon|description]
       const m = data.reply.match(/\[BADGE:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]/i);
       if (m) {
         const code = m[1].trim().toLowerCase().replace(/\s+/g, '_');
         await badges.award.mutateAsync({ code, name: m[2].trim(), icon: m[3].trim(), description: m[4].trim(), awarded_by: 'ai' });
         toast.success(`🎉 New badge: ${m[2].trim()}`);
+      }
+      // Detect badge revoke: [BADGE_REMOVE: code]
+      const r = data.reply.match(/\[BADGE_REMOVE:\s*([^\]]+)\]/i);
+      if (r) {
+        const code = r[1].trim().toLowerCase().replace(/\s+/g, '_');
+        try { await badges.revoke.mutateAsync(code); toast.success(`Badge removed: ${code}`); } catch { /* ignore */ }
       }
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t process that. Please try again.' }]);
