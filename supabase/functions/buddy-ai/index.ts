@@ -41,8 +41,9 @@ BUDGET CHECKS: When asked about budgets or spending, look at the BUDGET STATUS l
 
 OUTPUT: Plain text only. NEVER use markdown — no asterisks (*), no hashes (#), no backticks, no double quotes (").
 
-BADGE AWARDS:
-Do NOT award badges. System auto-awards based on behavior. Never output a [BADGE: ...] line.
+BADGE AWARDS / REMOVAL:
+- Do NOT award badges yourself. The system auto-awards based on behavior.
+- You CAN revoke a badge the user no longer deserves or asks to remove. Format on its own line: [BADGE_REMOVE: code] where code is the badge code (e.g. great_saver). Only do this when the user explicitly asks to remove a badge OR their behavior clearly no longer matches (e.g. asking "remove my frugal badge" or savings rate is now 5% and they ask to re-evaluate).
 
 Use the currency: ${currency}. Here's their current financial snapshot:\n${financialContext}`;
 
