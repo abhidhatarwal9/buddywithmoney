@@ -1,4 +1,6 @@
 import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import type { SalaryBudget, IncomingRow, OutgoingRow, Transaction } from '@/hooks/useBudgetData';
 
 export interface LedgerExport {
@@ -7,7 +9,9 @@ export interface LedgerExport {
   entries: any[];
 }
 
-// ---------- Excel: single sheet with all sections ----------
+const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 3, minimumFractionDigits: 0 });
+
+// ---------- Excel: single rich workbook ----------
 export function exportAllToExcel(
   budget: SalaryBudget[],
   incoming: IncomingRow[],
@@ -17,7 +21,6 @@ export function exportAllToExcel(
   ledgers: LedgerExport[] = [],
 ) {
   const wb = XLSX.utils.book_new();
-  const ws: any = {};
   const rows: (string | number)[][] = [];
 
   const totalIncoming = incoming.reduce((s, r) => s + Number(r.amount), 0);
@@ -25,7 +28,6 @@ export function exportAllToExcel(
   const totalPlanned = budget.reduce((s, r) => s + Number(r.planned), 0);
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
 
-  const push = (...r: (string | number)[][]) => r.forEach(x => rows.push(x));
   const blank = () => rows.push(['']);
   const section = (title: string) => { blank(); rows.push([title]); };
 
@@ -57,19 +59,19 @@ export function exportAllToExcel(
 
   ledgers.filter(l => l.entries.length).forEach(l => {
     section(`LEDGER — ${l.side === 'in' ? 'LENDED' : 'BORROWED'}: ${l.ledger}`);
-    rows.push(['Date', 'Person', 'Amount', 'Notes', 'Settled', 'Group']);
-    l.entries.forEach(e => rows.push([e.date, e.person_name, Number(e.amount), e.notes || '', e.is_settled ? 'Yes' : 'No', e.group_name || '']));
+    rows.push(['Date', 'Person', 'Amount', 'Notes', 'Settled']);
+    l.entries.forEach(e => rows.push([e.date, e.person_name, Number(e.amount), e.notes || '', e.is_settled ? 'Yes' : 'No']));
     const open = l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
     rows.push(['OPEN TOTAL', '', open]);
   });
 
   const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = [{ wch: 22 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 22 }, { wch: 22 }, { wch: 24 }];
+  sheet['!cols'] = [{ wch: 24 }, { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
   XLSX.utils.book_append_sheet(wb, sheet, 'Report');
-  XLSX.writeFile(wb, 'BuddyWithMoney_Export.xlsx');
+  XLSX.writeFile(wb, `BWM_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
 }
 
-// ---------- PDF: single styled document ----------
+// ---------- PDF: real downloadable PDF via jsPDF ----------
 export function exportAllToPDF(
   budget: SalaryBudget[],
   incoming: IncomingRow[],
@@ -78,81 +80,109 @@ export function exportAllToPDF(
   actualMap: Record<string, number>,
   ledgers: LedgerExport[] = [],
 ) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
   const totalIncoming = incoming.reduce((s, r) => s + Number(r.amount), 0);
   const totalOutgoing = outgoing.reduce((s, r) => s + Number(r.amount), 0);
   const totalPlanned = budget.reduce((s, r) => s + Number(r.planned), 0);
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
 
-  const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 3 });
+  // Header band
+  doc.setFillColor(59, 130, 246);
+  doc.rect(0, 0, pageWidth, 60, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold').setFontSize(20);
+  doc.text('Buddy with Money', 32, 32);
+  doc.setFontSize(11).setFont('helvetica', 'normal');
+  doc.text('Financial Report', 32, 50);
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, pageWidth - 32, 50, { align: 'right' });
 
-  const sectionTable = (title: string, headers: string[], body: string[][], totalRow?: string[]) => `
-    <h2>${title}</h2>
-    <table>
-      <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
-      <tbody>
-        ${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}
-        ${totalRow ? `<tr class="total">${totalRow.map(c => `<td>${c}</td>`).join('')}</tr>` : ''}
-      </tbody>
-    </table>`;
+  // Summary cards
+  const cardY = 80;
+  const cardW = (pageWidth - 64 - 16) / 3;
+  const cards = [
+    { label: 'Total Income', value: totalIncoming, color: [16, 185, 129] },
+    { label: 'Total Outgoing', value: totalOutgoing, color: [244, 63, 94] },
+    { label: 'Remaining', value: totalIncoming - totalOutgoing, color: [99, 102, 241] },
+    { label: 'Total Budget', value: totalPlanned, color: [139, 92, 246] },
+    { label: 'Total Spent', value: totalActual, color: [251, 146, 60] },
+    { label: 'Budget Left', value: totalPlanned - totalActual, color: [14, 165, 233] },
+  ];
+  cards.forEach((c, i) => {
+    const col = i % 3;
+    const row = Math.floor(i / 3);
+    const x = 32 + col * (cardW + 8);
+    const y = cardY + row * 60;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(x, y, cardW, 52, 6, 6, 'FD');
+    doc.setFillColor(c.color[0], c.color[1], c.color[2]);
+    doc.roundedRect(x, y, 4, 52, 2, 2, 'F');
+    doc.setTextColor(100, 116, 139).setFont('helvetica', 'normal').setFontSize(8);
+    doc.text(c.label.toUpperCase(), x + 12, y + 18);
+    doc.setTextColor(15, 23, 42).setFont('helvetica', 'bold').setFontSize(13);
+    doc.text(fmt(c.value), x + 12, y + 38);
+  });
 
-  const ledgerHTML = ledgers.filter(l => l.entries.length).map(l => sectionTable(
-    `${l.side === 'in' ? '⬇ Lended' : '⬆ Borrowed'} — ${l.ledger}`,
-    ['Date', 'Person', 'Amount', 'Notes', 'Settled'],
-    l.entries.map(e => [e.date, e.person_name, fmt(Number(e.amount)), e.notes || '', e.is_settled ? 'Yes' : 'No']),
-    ['Open', '', fmt(l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0)), '', ''],
-  )).join('');
+  let cursorY = cardY + 60 * 2 + 16;
 
-  const html = `<!doctype html><html><head><title>BWM Report</title>
-    <style>
-      *{box-sizing:border-box}
-      body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;padding:20px 28px 80px;color:#222;font-size:12px}
-      h1{color:#3b82f6;margin:0 0 4px;font-size:22px}
-      h2{color:#1e3a8a;margin:18px 0 6px;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:3px}
-      table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:11px}
-      th,td{border:1px solid #e5e7eb;padding:5px 7px;text-align:left}
-      th{background:#f3f4f6;font-weight:600;color:#374151}
-      tr.total{background:#eff6ff;font-weight:700;color:#1e40af}
-      tr:nth-child(even) td{background:#fafafa}
-      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0 4px}
-      .card{padding:10px 12px;background:linear-gradient(135deg,#eff6ff,#fdf4ff);border:1px solid #dbeafe;border-radius:10px}
-      .card .l{font-size:10px;color:#6b7280;text-transform:uppercase;letter-spacing:.04em}
-      .card .v{font-size:16px;font-weight:700;color:#1e293b;margin-top:2px}
-      .topbar{position:fixed;top:0;left:0;right:0;background:#3b82f6;color:#fff;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;z-index:9999;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-      .topbar button{background:#fff;color:#3b82f6;border:0;padding:7px 12px;border-radius:8px;font-weight:600;cursor:pointer;font-size:12px;margin-left:6px}
-      @media print{.topbar{display:none}body{padding-top:20px}tr{break-inside:avoid}h2{break-after:avoid}}
-      .wrap{padding-top:50px}
-      footer{margin-top:30px;text-align:center;color:#9ca3af;font-size:10px}
-    </style></head><body>
-    <div class="topbar">
-      <span>📄 BWM Report</span>
-      <div>
-        <button onclick="window.print()">🖨 Print / Save PDF</button>
-        <button onclick="window.close()">← Back to App</button>
-      </div>
-    </div>
-    <div class="wrap">
-      <h1>💰 Buddy with Money — Financial Report</h1>
-      <div style="color:#6b7280;font-size:11px">Generated ${new Date().toLocaleString()}</div>
-      <div class="grid">
-        <div class="card"><div class="l">Total Income</div><div class="v">${fmt(totalIncoming)}</div></div>
-        <div class="card"><div class="l">Total Outgoing</div><div class="v">${fmt(totalOutgoing)}</div></div>
-        <div class="card"><div class="l">Remaining</div><div class="v">${fmt(totalIncoming - totalOutgoing)}</div></div>
-        <div class="card"><div class="l">Total Budget</div><div class="v">${fmt(totalPlanned)}</div></div>
-        <div class="card"><div class="l">Total Spent</div><div class="v">${fmt(totalActual)}</div></div>
-        <div class="card"><div class="l">Budget Left</div><div class="v">${fmt(totalPlanned - totalActual)}</div></div>
-      </div>
-      ${sectionTable('Budget', ['Source', 'Planned', 'Actual', 'Variance'],
-        budget.map(r => [r.source, fmt(Number(r.planned)), fmt(actualMap[r.source] || 0), fmt(Number(r.planned) - (actualMap[r.source] || 0))]),
-        ['Total', fmt(totalPlanned), fmt(totalActual), fmt(totalPlanned - totalActual)])}
-      ${sectionTable('Incoming', ['Source', 'Amount'], incoming.map(r => [r.source, fmt(Number(r.amount))]), ['Total', fmt(totalIncoming)])}
-      ${sectionTable('Outgoing', ['Category', 'Amount'], outgoing.map(r => [r.category, fmt(Number(r.amount))]), ['Total', fmt(totalOutgoing)])}
-      ${sectionTable('Transactions', ['Date', 'Category', 'Amount', 'Method', 'Deduct From', 'To Be Paid', 'Notes'],
-        transactions.map(t => [t.date, t.category_name, fmt(Number(t.amount)), t.payment_method, t.deduct_from_name || '', t.to_be_paid_name || '', t.notes || '']))}
-      ${ledgerHTML || ''}
-      <footer>Made by Abhishek Dhatarwal for Buddies</footer>
-    </div>
-    </body></html>`;
+  const table = (title: string, head: string[], body: any[][], totalRow?: any[]) => {
+    if (cursorY > 720) { doc.addPage(); cursorY = 40; }
+    doc.setTextColor(30, 58, 138).setFont('helvetica', 'bold').setFontSize(13);
+    doc.text(title, 32, cursorY);
+    cursorY += 6;
+    autoTable(doc, {
+      head: [head],
+      body: totalRow ? [...body, totalRow] : body,
+      startY: cursorY,
+      margin: { left: 32, right: 32 },
+      styles: { fontSize: 9, cellPadding: 5, lineColor: [226, 232, 240], lineWidth: 0.5 },
+      headStyles: { fillColor: [59, 130, 246], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      didParseCell: (data) => {
+        if (totalRow && data.row.index === body.length && data.section === 'body') {
+          data.cell.styles.fillColor = [239, 246, 255];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [30, 64, 175];
+        }
+      },
+    });
+    cursorY = (doc as any).lastAutoTable.finalY + 18;
+  };
 
-  const w = window.open('', '_blank');
-  if (w) { w.document.write(html); w.document.close(); }
+  table('Budget', ['Source', 'Planned', 'Actual', 'Variance'],
+    budget.map(r => [r.source, fmt(Number(r.planned)), fmt(actualMap[r.source] || 0), fmt(Number(r.planned) - (actualMap[r.source] || 0))]),
+    ['TOTAL', fmt(totalPlanned), fmt(totalActual), fmt(totalPlanned - totalActual)]);
+
+  table('Incoming', ['Source', 'Amount'],
+    incoming.map(r => [r.source, fmt(Number(r.amount))]),
+    ['TOTAL', fmt(totalIncoming)]);
+
+  table('Outgoing', ['Category', 'Amount'],
+    outgoing.map(r => [r.category, fmt(Number(r.amount))]),
+    ['TOTAL', fmt(totalOutgoing)]);
+
+  table('Transactions', ['Date', 'Category', 'Amount', 'Method', 'Deduct From', 'To Be Paid', 'Notes'],
+    transactions.map(t => [t.date, t.category_name, fmt(Number(t.amount)), t.payment_method, t.deduct_from_name || '-', t.to_be_paid_name || '-', t.notes || '']));
+
+  ledgers.filter(l => l.entries.length).forEach(l => {
+    const open = l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
+    table(`${l.side === 'in' ? 'Lended' : 'Borrowed'} — ${l.ledger}`,
+      ['Date', 'Person', 'Amount', 'Notes', 'Settled'],
+      l.entries.map(e => [e.date, e.person_name, fmt(Number(e.amount)), e.notes || '', e.is_settled ? 'Yes' : 'No']),
+      ['OPEN', '', fmt(open), '', '']);
+  });
+
+  // Footer on each page
+  const pageCount = (doc as any).internal.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setTextColor(148, 163, 184).setFontSize(8).setFont('helvetica', 'normal');
+    doc.text('Made by Abhishek Dhatarwal for Buddies', pageWidth / 2, doc.internal.pageSize.getHeight() - 16, { align: 'center' });
+    doc.text(`Page ${i} / ${pageCount}`, pageWidth - 32, doc.internal.pageSize.getHeight() - 16, { align: 'right' });
+  }
+
+  doc.save(`BWM_Report_${new Date().toISOString().split('T')[0]}.pdf`);
 }
