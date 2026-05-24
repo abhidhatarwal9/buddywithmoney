@@ -96,12 +96,11 @@ export default function MenuPage() {
             ))}
           </div>
         )}
-        <Row
-          icon={theme === 'dark' ? Sun : Moon}
-          label="Dark Mode"
-          onClick={toggleTheme}
-          right={<Switch checked={theme === 'dark'} />}
-        />
+        <div className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-card border border-border/40">
+          {theme === 'dark' ? <Sun className="w-5 h-5 shrink-0" /> : <Moon className="w-5 h-5 shrink-0" />}
+          <span className="flex-1 text-left font-medium text-sm">Dark Mode</span>
+          <Switch checked={theme === 'dark'} onCheckedChange={toggleTheme} />
+        </div>
         <Row icon={FileSpreadsheet} label="Export to Excel" onClick={() => exportNow('excel')} />
         <Row icon={FileText} label="Export to PDF" onClick={() => exportNow('pdf')} />
         <Row icon={Heart} label="Founder" onClick={() => nav('/founder')} />
