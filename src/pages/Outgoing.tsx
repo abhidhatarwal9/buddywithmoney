@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOutgoing } from '@/hooks/useBudgetData';
-import { useCustomLedgers, PROTECTED_OUT } from '@/hooks/useCustomLedgers';
+import { useCustomLedgers, PROTECTED_OUT, isEmiLedger } from '@/hooks/useCustomLedgers';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,7 +9,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Plus, ChevronRight, BookOpen, Lock } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Plus, ChevronRight, BookOpen, Lock, CreditCard } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -18,7 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-function useCustomLedgerTotals(start: Date, end: Date) {
+function useCustomLedgerTotals(start: Date, end: Date, excludeIds: string[]) {
   const { user } = useAuth();
   return useQuery({
     queryKey: ['custom_ledger_totals', user?.id, fmt(start), fmt(end)],
@@ -39,6 +40,22 @@ function useCustomLedgerTotals(start: Date, end: Date) {
   });
 }
 
+// EMI sum across ALL entries (recurring — every month shows the same recurring EMIs)
+function useEmiTotal(ledgerId: string | undefined) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['emi_total', user?.id, ledgerId],
+    queryFn: async () => {
+      if (!ledgerId) return 0;
+      const { data, error } = await supabase.from('ledger_entries' as any)
+        .select('amount, is_settled').eq('custom_ledger_id', ledgerId);
+      if (error) throw error;
+      return (data as any[]).reduce((s, r) => s + (r.is_settled ? 0 : Number(r.amount)), 0);
+    },
+    enabled: !!user && !!ledgerId,
+  });
+}
+
 const OutgoingPage = () => {
   const navigate = useNavigate();
   const { month, year, label, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
@@ -46,7 +63,10 @@ const OutgoingPage = () => {
   const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
   const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
   const customLedgers = useCustomLedgers('out');
-  const customTotals = useCustomLedgerTotals(winStart, winEnd);
+  const customsArr = customLedgers.data || [];
+  const emiLedger = customsArr.find(l => isEmiLedger(l.name));
+  const customTotals = useCustomLedgerTotals(winStart, winEnd, emiLedger ? [emiLedger.id] : []);
+  const emiTotal = useEmiTotal(emiLedger?.id);
   const { formatAmount } = useCurrency();
 
   const [detail, setDetail] = useState<EntryDetailValue | null>(null);
@@ -54,6 +74,13 @@ const OutgoingPage = () => {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState('');
+  const [includeEmi, setIncludeEmi] = useState<boolean>(() => {
+    try { return localStorage.getItem('bwm_include_emi') === '1'; } catch { return false; }
+  });
+  const toggleIncludeEmi = (v: boolean) => {
+    setIncludeEmi(v);
+    try { localStorage.setItem('bwm_include_emi', v ? '1' : '0'); } catch { /* ignore */ }
+  };
 
   const openRow = (row: any) => {
     setActiveId(row.id);
@@ -76,10 +103,10 @@ const OutgoingPage = () => {
     customLedgers.add.mutate(n, { onSuccess: () => { setNewName(''); setCreateOpen(false); } });
   };
 
-  const customsArr = customLedgers.data || [];
-  const ledgersTotal = customsArr.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
+  const nonEmiLedgers = customsArr.filter(l => !isEmiLedger(l.name));
+  const nonEmiLedgersTotal = nonEmiLedgers.reduce((s, l) => s + (customTotals.data?.[l.id] || 0), 0);
   const baseTotal = rows?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const grandTotal = baseTotal + ledgersTotal;
+  const grandTotal = baseTotal + nonEmiLedgersTotal + (includeEmi ? (emiTotal.data || 0) : 0);
 
   if (isLoading) return <div className="flex justify-center p-8"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
 
@@ -114,7 +141,7 @@ const OutgoingPage = () => {
                 <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
               </button>
             ))}
-            {customsArr.map(cl => {
+            {nonEmiLedgers.map(cl => {
               const isProtected = PROTECTED_OUT.some(p => p.toLowerCase() === cl.name.toLowerCase());
               return (
                 <button key={cl.id} onClick={() => navigate(`/outgoing/ledger/${cl.id}`)}
@@ -134,12 +161,32 @@ const OutgoingPage = () => {
                 </button>
               );
             })}
+            {emiLedger && (
+              <button onClick={() => navigate(`/outgoing/ledger/${emiLedger.id}`)}
+                className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-amber-500/5 active:scale-[0.99] text-left items-center bg-amber-500/5">
+                <div className="col-span-7 min-w-0 flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground truncate">EMIs</p>
+                    <p className="text-[10px] text-muted-foreground">Recurring · synced across months</p>
+                  </div>
+                </div>
+                <div className="col-span-4 text-right text-sm font-semibold text-amber-700">{formatAmount(emiTotal.data || 0)}</div>
+                <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
+              </button>
+            )}
           </div>
           <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-rose-500/10 border-t border-border/60 text-sm font-bold">
-            <div className="col-span-7 text-foreground">Total Outgoing</div>
+            <div className="col-span-7 text-foreground">Total Outgoing {includeEmi && emiLedger ? '(incl. EMIs)' : ''}</div>
             <div className="col-span-4 text-right text-foreground">{formatAmount(grandTotal)}</div>
             <div className="col-span-1"></div>
           </div>
+          {emiLedger && (
+            <div className="flex items-center justify-between px-3 py-2.5 bg-amber-500/5 border-t border-border/60 text-xs">
+              <span className="text-muted-foreground">Include EMIs in Outgoing total</span>
+              <Switch checked={includeEmi} onCheckedChange={toggleIncludeEmi} />
+            </div>
+          )}
         </CardContent>
       </Card>
 
