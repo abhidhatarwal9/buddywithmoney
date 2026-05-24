@@ -26,6 +26,7 @@ import BudgetEntryForm from "@/pages/BudgetEntryForm";
 import Founder from "@/pages/Founder";
 import LedgerPage from "@/pages/LedgerPage";
 import NotFound from "./pages/NotFound.tsx";
+import ScrollToTop from "@/components/ScrollToTop";
 
 const queryClient = new QueryClient();
 
@@ -39,6 +40,7 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <CurrencyProvider>
           <MonthYearProvider>
