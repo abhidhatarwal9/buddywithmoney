@@ -12,7 +12,9 @@ export interface CustomLedger {
 }
 
 export const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
-export const PROTECTED_OUT = ['Credit Card Bills', 'Borrowed'];
+export const PROTECTED_OUT = ['Credit Card Bills', 'Borrowed', 'EMIs'];
+export const EMI_LEDGER_NAME = 'EMIs';
+export const isEmiLedger = (name: string) => name.trim().toLowerCase() === EMI_LEDGER_NAME.toLowerCase();
 
 export function useCustomLedgers(side: 'in' | 'out') {
   const { user } = useAuth();
