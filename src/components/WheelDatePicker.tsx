@@ -113,7 +113,10 @@ export default function WheelDatePicker({ open, onOpenChange, value, onChange, f
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="rounded-t-3xl pb-[env(safe-area-inset-bottom)] max-h-[80vh]">
+      <SheetContent
+        side="bottom"
+        className="rounded-t-3xl pb-[env(safe-area-inset-bottom)] max-h-[80vh] max-w-sm mx-auto inset-x-0"
+      >
         <SheetHeader>
           <SheetTitle className="text-center text-base">{title}</SheetTitle>
           {dayOnly && (
@@ -124,13 +127,13 @@ export default function WheelDatePicker({ open, onOpenChange, value, onChange, f
         </SheetHeader>
         {dayOnly ? (
           <div className="flex justify-center mt-3 px-1">
-            <Wheel items={days} value={d - 1} onChange={(i) => setD(i + 1)} width="w-32" />
+            <Wheel items={days} value={d - 1} onChange={(i) => setD(i + 1)} width="w-24" />
           </div>
         ) : (
-          <div className="flex gap-1 mt-3 px-1 justify-center">
-            <Wheel items={days} value={d - 1} onChange={(i) => setD(i + 1)} width="w-[28%]" />
-            <Wheel items={MONTHS} value={m} onChange={setM} width="w-[34%]" />
-            <Wheel items={years} value={y - minY} onChange={(i) => setY(minY + i)} width="w-[34%]" />
+          <div className="flex gap-1 mt-3 px-1 justify-center max-w-xs mx-auto">
+            <Wheel items={days} value={d - 1} onChange={(i) => setD(i + 1)} width="w-[30%]" />
+            <Wheel items={MONTHS} value={m} onChange={setM} width="w-[32%]" />
+            <Wheel items={years} value={y - minY} onChange={(i) => setY(minY + i)} width="w-[36%]" />
           </div>
         )}
         <div className="flex gap-2 mt-4 px-1 max-w-xs mx-auto">
