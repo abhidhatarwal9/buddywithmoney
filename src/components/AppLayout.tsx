@@ -2,13 +2,14 @@
 
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu, Moon, Sun } from 'lucide-react';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import { cn } from '@/lib/utils';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
+import { useAppearance } from '@/contexts/AppearanceContext';
 import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
 
@@ -113,9 +114,10 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <span className="font-bold text-foreground text-lg hidden sm:inline">Buddy with Money</span>
           <span className="font-bold text-foreground text-base sm:hidden">BWM</span>
         </button>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
+          <DarkToggle />
           <button onClick={() => navigate('/menu')} className="text-muted-foreground hover:text-foreground transition-all p-2 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
-            <Menu className="w-8 h-8" />
+            <Menu className="w-7 h-7" />
           </button>
         </div>
       </header>
@@ -157,5 +159,25 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
     </div>
   );
 };
+
+function DarkToggle() {
+  const { theme, toggleTheme } = useAppearance();
+  return (
+    <button
+      onClick={toggleTheme}
+      aria-label="Toggle dark mode"
+      className="relative w-12 h-7 rounded-full bg-muted/70 hover:bg-muted transition-colors active:scale-95 flex items-center px-1"
+    >
+      <span
+        className={cn(
+          'absolute top-0.5 w-6 h-6 rounded-full bg-card shadow-md flex items-center justify-center transition-all duration-300',
+          theme === 'dark' ? 'translate-x-5 bg-primary text-primary-foreground' : 'translate-x-0',
+        )}
+      >
+        {theme === 'dark' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
+      </span>
+    </button>
+  );
+}
 
 export default AppLayout;

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
+import "@/contexts/AppearanceContext";
 import AppLayout from "@/components/AppLayout";
 import Auth from "@/pages/Auth";
 import ForgotPassword from "@/pages/ForgotPassword";
@@ -25,6 +26,8 @@ import MenuPage from "@/pages/MenuPage";
 import BudgetEntryForm from "@/pages/BudgetEntryForm";
 import Founder from "@/pages/Founder";
 import LedgerPage from "@/pages/LedgerPage";
+import AppearancePage from "@/pages/AppearancePage";
+import ScanReceiptPage from "@/pages/ScanReceiptPage";
 import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
 
@@ -56,10 +59,12 @@ const App = () => (
                 <Route path="/budget/new" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/budget/:id" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/menu" element={<ProtectedRoute><MenuPage /></ProtectedRoute>} />
+                <Route path="/menu/appearance" element={<ProtectedRoute><AppearancePage /></ProtectedRoute>} />
                 <Route path="/savings/this-month" element={<ProtectedRoute><SavingsThisMonth /></ProtectedRoute>} />
                 <Route path="/savings/all-time" element={<ProtectedRoute><SavingsAllTime /></ProtectedRoute>} />
                 <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />
                 <Route path="/transactions/new" element={<ProtectedRoute><TransactionFormPage /></ProtectedRoute>} />
+                <Route path="/transactions/scan" element={<ProtectedRoute><ScanReceiptPage /></ProtectedRoute>} />
                 <Route path="/transactions/:id" element={<ProtectedRoute><TransactionDetailPage /></ProtectedRoute>} />
                 <Route path="/transactions/:id/edit" element={<ProtectedRoute><TransactionFormPage /></ProtectedRoute>} />
                 <Route path="/incoming" element={<ProtectedRoute><IncomingPage /></ProtectedRoute>} />

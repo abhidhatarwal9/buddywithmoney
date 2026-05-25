@@ -93,7 +93,7 @@ const TransactionsPage = () => {
           <Plus className="w-6 h-6" />
           <span className="text-xs font-semibold">Add Transaction</span>
         </Button>
-        <Button onClick={() => setScanOpen(true)} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
+        <Button onClick={() => nav('/transactions/scan')} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
           <Camera className="w-6 h-6" />
           <span className="text-xs font-semibold">Scan Receipt</span>
         </Button>
