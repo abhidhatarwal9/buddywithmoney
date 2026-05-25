@@ -160,4 +160,24 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   );
 };
 
+function DarkToggle() {
+  const { theme, toggleTheme } = useAppearance();
+  return (
+    <button
+      onClick={toggleTheme}
+      aria-label="Toggle dark mode"
+      className="relative w-12 h-7 rounded-full bg-muted/70 hover:bg-muted transition-colors active:scale-95 flex items-center px-1"
+    >
+      <span
+        className={cn(
+          'absolute top-0.5 w-6 h-6 rounded-full bg-card shadow-md flex items-center justify-center transition-all duration-300',
+          theme === 'dark' ? 'translate-x-5 bg-primary text-primary-foreground' : 'translate-x-0',
+        )}
+      >
+        {theme === 'dark' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
+      </span>
+    </button>
+  );
+}
+
 export default AppLayout;
