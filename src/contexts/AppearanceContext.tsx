@@ -46,8 +46,11 @@ function apply(s: State) {
 
 if (typeof window !== 'undefined') apply(store.state);
 
+const subscribe = (cb: () => void) => store.subscribe(cb);
+const getSnapshot = (): State => store.get();
+
 export function useAppearance() {
-  const state = useSyncExternalStore(store.subscribe.bind(store), store.get.bind(store), store.get.bind(store));
+  const state = useSyncExternalStore<State>(subscribe, getSnapshot, getSnapshot);
   return {
     theme: state.theme,
     palette: state.palette,

@@ -20,7 +20,6 @@ export default function ScanReceiptPage() {
         categories={categories || []}
         incomingRows={incomingRows || []}
         outgoingRows={outgoingRows || []}
-        embedded
         onSave={async (data) => { await add.mutateAsync(data as any); nav('/transactions'); }}
       />
     </DetailPageShell>
