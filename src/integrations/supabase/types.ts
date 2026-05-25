@@ -50,23 +50,29 @@ export type Database = {
       custom_ledgers: {
         Row: {
           created_at: string
+          hidden: boolean
           id: string
           name: string
           side: string
+          synced: boolean
           user_id: string
         }
         Insert: {
           created_at?: string
+          hidden?: boolean
           id?: string
           name: string
           side: string
+          synced?: boolean
           user_id: string
         }
         Update: {
           created_at?: string
+          hidden?: boolean
           id?: string
           name?: string
           side?: string
+          synced?: boolean
           user_id?: string
         }
         Relationships: []
@@ -122,6 +128,9 @@ export type Database = {
           created_at: string
           custom_ledger_id: string | null
           date: string
+          emi_end_month: number | null
+          emi_end_year: number | null
+          emi_months: number | null
           group_name: string | null
           id: string
           is_settled: boolean
@@ -136,6 +145,9 @@ export type Database = {
           created_at?: string
           custom_ledger_id?: string | null
           date?: string
+          emi_end_month?: number | null
+          emi_end_year?: number | null
+          emi_months?: number | null
           group_name?: string | null
           id?: string
           is_settled?: boolean
@@ -150,6 +162,9 @@ export type Database = {
           created_at?: string
           custom_ledger_id?: string | null
           date?: string
+          emi_end_month?: number | null
+          emi_end_year?: number | null
+          emi_months?: number | null
           group_name?: string | null
           id?: string
           is_settled?: boolean
