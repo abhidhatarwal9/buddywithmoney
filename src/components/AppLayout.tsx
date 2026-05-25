@@ -2,13 +2,14 @@
 
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu, Moon, Sun } from 'lucide-react';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import { cn } from '@/lib/utils';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
 import { useSwipeNavigation } from '@/hooks/useSwipeNavigation';
+import { useAppearance } from '@/contexts/AppearanceContext';
 import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
 
@@ -113,9 +114,10 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <span className="font-bold text-foreground text-lg hidden sm:inline">Buddy with Money</span>
           <span className="font-bold text-foreground text-base sm:hidden">BWM</span>
         </button>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
+          <DarkToggle />
           <button onClick={() => navigate('/menu')} className="text-muted-foreground hover:text-foreground transition-all p-2 rounded-full hover:bg-muted/60 active:scale-90" aria-label="Menu">
-            <Menu className="w-8 h-8" />
+            <Menu className="w-7 h-7" />
           </button>
         </div>
       </header>
