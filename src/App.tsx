@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
-import { useAppearance } from "@/contexts/AppearanceContext";
+import "@/contexts/AppearanceContext";
 import AppLayout from "@/components/AppLayout";
 import Auth from "@/pages/Auth";
 import ForgotPassword from "@/pages/ForgotPassword";
