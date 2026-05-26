@@ -69,11 +69,14 @@ const Dashboard = () => {
   const prevTransactions = useTransactions(prevMonth, prevYear);
   const prevActualMap = useActualByCategory(prevTransactions.data);
 
-  // Custom ledger totals for current window — to match Incoming/Outgoing pages
+  // Custom ledger totals for current window — to match Incoming/Outgoing pages.
+  // EMI ledger is recurring and intentionally excluded from dashboard outgoing total.
   const { user: __dashUser } = useAuth();
   const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const outLedgersDash = useCustomLedgers('out');
+  const emiLedgerId = (outLedgersDash.data || []).find(l => l.name.trim().toLowerCase() === 'emis')?.id;
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd)],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi'],
     queryFn: async () => {
       const { data, error } = await supabase.from('ledger_entries' as any)
         .select('custom_ledger_id, amount, is_settled, ledger_type')
@@ -83,6 +86,7 @@ const Dashboard = () => {
       let inSum = 0, outSum = 0;
       for (const r of (data as any[])) {
         if (r.is_settled) continue;
+        if (emiLedgerId && r.custom_ledger_id === emiLedgerId) continue; // exclude EMI
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
       }
