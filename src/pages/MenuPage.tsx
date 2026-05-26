@@ -14,7 +14,7 @@ import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
-import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+import { useCustomLedgers, isEmiLedger } from '@/hooks/useCustomLedgers';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
