@@ -4,14 +4,22 @@ import autoTable from 'jspdf-autotable';
 import type { SalaryBudget, IncomingRow, OutgoingRow, Transaction } from '@/hooks/useBudgetData';
 
 export interface LedgerExport {
-  ledger: string;
+  ledger: string;          // actual ledger name as shown in app (e.g. "Bank Accounts", "EMIs", "Friends")
   side: 'in' | 'out';
   entries: any[];
+  isEmi?: boolean;
+}
+
+export interface ExportTotals {
+  totalIncoming: number;   // matches dashboard Incoming Balance card
+  totalOutgoing: number;   // matches dashboard Outgoing Balance card
+  totalPlanned: number;
+  totalActual: number;
 }
 
 const fmt = (n: number) => Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 3, minimumFractionDigits: 0 });
 
-// ---------- Excel: single rich workbook ----------
+// ---------- Excel ----------
 export function exportAllToExcel(
   budget: SalaryBudget[],
   incoming: IncomingRow[],
@@ -19,14 +27,15 @@ export function exportAllToExcel(
   transactions: Transaction[],
   actualMap: Record<string, number>,
   ledgers: LedgerExport[] = [],
+  totals?: ExportTotals,
 ) {
   const wb = XLSX.utils.book_new();
   const rows: (string | number)[][] = [];
 
-  const totalIncoming = incoming.reduce((s, r) => s + Number(r.amount), 0);
-  const totalOutgoing = outgoing.reduce((s, r) => s + Number(r.amount), 0);
-  const totalPlanned = budget.reduce((s, r) => s + Number(r.planned), 0);
-  const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
+  const totalPlanned = totals?.totalPlanned ?? budget.reduce((s, r) => s + Number(r.planned), 0);
+  const totalActual = totals?.totalActual ?? Object.values(actualMap).reduce((s, v) => s + v, 0);
+  const totalIncoming = totals?.totalIncoming ?? incoming.reduce((s, r) => s + Number(r.amount), 0);
+  const totalOutgoing = totals?.totalOutgoing ?? outgoing.reduce((s, r) => s + Number(r.amount), 0);
 
   const blank = () => rows.push(['']);
   const section = (title: string) => { blank(); rows.push([title]); };
@@ -46,32 +55,32 @@ export function exportAllToExcel(
   section('INCOMING');
   rows.push(['Source', 'Amount']);
   incoming.forEach(r => rows.push([r.source, Number(r.amount)]));
-  rows.push(['TOTAL', totalIncoming]);
+  rows.push(['TOTAL INCOMING (matches dashboard)', totalIncoming]);
 
   section('OUTGOING');
   rows.push(['Category', 'Amount']);
   outgoing.forEach(r => rows.push([r.category, Number(r.amount)]));
-  rows.push(['TOTAL', totalOutgoing]);
+  rows.push(['TOTAL OUTGOING (matches dashboard)', totalOutgoing]);
 
   section('TRANSACTIONS');
   rows.push(['Date', 'Category', 'Amount', 'Method', 'Deduct From', 'To Be Paid', 'Notes']);
   transactions.forEach(t => rows.push([t.date, t.category_name, Number(t.amount), t.payment_method, t.deduct_from_name || '', t.to_be_paid_name || '', t.notes || '']));
 
   ledgers.filter(l => l.entries.length).forEach(l => {
-    section(`LEDGER — ${l.side === 'in' ? 'LENDED' : 'BORROWED'}: ${l.ledger}`);
-    rows.push(['Date', 'Person', 'Amount', 'Notes', 'Settled']);
+    section(`${l.side === 'in' ? 'INCOMING' : 'OUTGOING'} LEDGER — ${l.ledger}${l.isEmi ? ' (Recurring)' : ''}`);
+    rows.push(['Date', 'Person / Item', 'Amount', 'Notes', 'Settled']);
     l.entries.forEach(e => rows.push([e.date, e.person_name, Number(e.amount), e.notes || '', e.is_settled ? 'Yes' : 'No']));
     const open = l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
-    rows.push(['OPEN TOTAL', '', open]);
+    rows.push([`TOTAL — ${l.ledger}`, '', open]);
   });
 
   const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = [{ wch: 24 }, { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
+  sheet['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 18 }, { wch: 16 }, { wch: 22 }, { wch: 22 }, { wch: 26 }];
   XLSX.utils.book_append_sheet(wb, sheet, 'Report');
   XLSX.writeFile(wb, `BWM_Report_${new Date().toISOString().split('T')[0]}.xlsx`);
 }
 
-// ---------- PDF: real downloadable PDF via jsPDF ----------
+// ---------- PDF ----------
 export function exportAllToPDF(
   budget: SalaryBudget[],
   incoming: IncomingRow[],
@@ -79,16 +88,17 @@ export function exportAllToPDF(
   transactions: Transaction[],
   actualMap: Record<string, number>,
   ledgers: LedgerExport[] = [],
+  totals?: ExportTotals,
 ) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  const totalIncoming = incoming.reduce((s, r) => s + Number(r.amount), 0);
-  const totalOutgoing = outgoing.reduce((s, r) => s + Number(r.amount), 0);
-  const totalPlanned = budget.reduce((s, r) => s + Number(r.planned), 0);
-  const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
+  const totalPlanned = totals?.totalPlanned ?? budget.reduce((s, r) => s + Number(r.planned), 0);
+  const totalActual = totals?.totalActual ?? Object.values(actualMap).reduce((s, v) => s + v, 0);
+  const totalIncoming = totals?.totalIncoming ?? incoming.reduce((s, r) => s + Number(r.amount), 0);
+  const totalOutgoing = totals?.totalOutgoing ?? outgoing.reduce((s, r) => s + Number(r.amount), 0);
 
-  // Header band
+  // Header
   doc.setFillColor(59, 130, 246);
   doc.rect(0, 0, pageWidth, 60, 'F');
   doc.setTextColor(255, 255, 255);
@@ -158,24 +168,25 @@ export function exportAllToPDF(
 
   table('Incoming', ['Source', 'Amount'],
     incoming.map(r => [r.source, fmt(Number(r.amount))]),
-    ['TOTAL', fmt(totalIncoming)]);
+    ['TOTAL INCOMING (dashboard)', fmt(totalIncoming)]);
 
   table('Outgoing', ['Category', 'Amount'],
     outgoing.map(r => [r.category, fmt(Number(r.amount))]),
-    ['TOTAL', fmt(totalOutgoing)]);
+    ['TOTAL OUTGOING (dashboard)', fmt(totalOutgoing)]);
 
   table('Transactions', ['Date', 'Category', 'Amount', 'Method', 'Deduct From', 'To Be Paid', 'Notes'],
     transactions.map(t => [t.date, t.category_name, fmt(Number(t.amount)), t.payment_method, t.deduct_from_name || '-', t.to_be_paid_name || '-', t.notes || '']));
 
   ledgers.filter(l => l.entries.length).forEach(l => {
     const open = l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
-    table(`${l.side === 'in' ? 'Lended' : 'Borrowed'} — ${l.ledger}`,
-      ['Date', 'Person', 'Amount', 'Notes', 'Settled'],
+    const heading = `${l.side === 'in' ? 'Incoming' : 'Outgoing'} Ledger — ${l.ledger}${l.isEmi ? ' (Recurring)' : ''}`;
+    table(heading,
+      ['Date', 'Person / Item', 'Amount', 'Notes', 'Settled'],
       l.entries.map(e => [e.date, e.person_name, fmt(Number(e.amount)), e.notes || '', e.is_settled ? 'Yes' : 'No']),
-      ['OPEN', '', fmt(open), '', '']);
+      [`TOTAL — ${l.ledger}`, '', fmt(open), '', '']);
   });
 
-  // Footer on each page
+  // Footer
   const pageCount = (doc as any).internal.getNumberOfPages();
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i);
