@@ -14,7 +14,7 @@ import { useBadges, SYSTEM_BADGES } from '@/hooks/useBadges';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
-import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+import { useCustomLedgers, isEmiLedger } from '@/hooks/useCustomLedgers';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -53,13 +53,39 @@ export default function MenuPage() {
   const exportNow = async (kind: 'excel' | 'pdf') => {
     const all = [...(inLedgers.data || []), ...(outLedgers.data || [])];
     const { data: entries } = await supabase.from('ledger_entries' as any).select('*');
-    const ledgerDetail = all.map(l => ({
-      ledger: l.name,
-      side: l.side,
-      entries: ((entries as any[]) || []).filter(e => e.custom_ledger_id === l.id),
-    }));
-    if (kind === 'excel') exportAllToExcel(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail);
-    else exportAllToPDF(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail);
+    const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+    const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+    const inWindow = (d: string) => {
+      const dt = new Date(d);
+      return dt >= winStart && dt < winEnd;
+    };
+    const ledgerDetail = all.map(l => {
+      const emi = isEmiLedger(l.name);
+      const ledgerEntries = ((entries as any[]) || []).filter(e => e.custom_ledger_id === l.id);
+      return {
+        ledger: l.name,
+        side: l.side as 'in' | 'out',
+        isEmi: emi,
+        // EMI ledger is recurring → include all entries; others → window only
+        entries: emi ? ledgerEntries : ledgerEntries.filter(e => inWindow(e.date)),
+      };
+    });
+
+    // Match dashboard totals: base rows + open custom-ledger entries in window (EMI excluded)
+    let customIn = 0, customOut = 0;
+    for (const l of ledgerDetail) {
+      if (l.isEmi) continue;
+      const open = l.entries.reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
+      if (l.side === 'in') customIn += open; else customOut += open;
+    }
+    const totalIncoming = (incoming.data || []).reduce((s, r) => s + Number(r.amount), 0) + customIn;
+    const totalOutgoing = (outgoing.data || []).reduce((s, r) => s + Number(r.amount), 0) + customOut;
+    const totalPlanned = (budget.data || []).reduce((s, r) => s + Number(r.planned), 0);
+    const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
+    const totals = { totalIncoming, totalOutgoing, totalPlanned, totalActual };
+
+    if (kind === 'excel') exportAllToExcel(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail, totals);
+    else exportAllToPDF(budget.data || [], incoming.data || [], outgoing.data || [], transactions.data || [], actualMap, ledgerDetail, totals);
   };
 
   const earnedRows = badgesHook.data || [];
