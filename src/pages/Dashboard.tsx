@@ -265,33 +265,39 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         ))}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Banknote className="w-5 h-5 text-emerald-500" /></div>
-              <div>
-                <p className="text-xs text-muted-foreground">Money You Can Spend</p>
-                <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>{formatAmount(moneyCanSpend)}</p>
-              </div>
+      <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl">
+        <CardContent className="p-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Banknote className="w-5 h-5 text-emerald-500" /></div>
+            <div>
+              <p className="text-xs text-muted-foreground">Money You Can Spend</p>
+              <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>{formatAmount(moneyCanSpend)}</p>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center"><Shield className="w-4 h-4 text-indigo-500" /></div>
+              <p className="text-[11px] text-muted-foreground">Emergency Fund</p>
+            </div>
+            <p className="text-lg font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center"><Shield className="w-5 h-5 text-indigo-500" /></div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">Emergency Fund</p>
-                  <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-0.5 active:scale-90">
-                    {hideAmounts ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  </button>
-                </div>
-                <p className="text-2xl font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
-              </div>
+        <Card className="border-0 shadow-md bg-gradient-to-br from-teal-500/10 to-cyan-500/10 dark:from-teal-900/20 dark:to-cyan-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center"><PiggyBank className="w-4 h-4 text-teal-500" /></div>
+              <p className="text-[11px] text-muted-foreground">All-Time Investment</p>
             </div>
+            <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
+            {monthlySalary > 0 && (
+              <p className="text-[10px] text-muted-foreground mt-0.5">{investmentPct.toFixed(1)}% of monthly salary</p>
+            )}
           </CardContent>
         </Card>
       </div>
