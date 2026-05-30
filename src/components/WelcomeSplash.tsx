@@ -25,7 +25,7 @@ export default function WelcomeSplash() {
     return () => clearTimeout(t);
   }, [visible, user]);
 
-  if (!visible) return null;
+  if (!visible || !user) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gradient-to-br from-violet-600 via-indigo-600 to-blue-600 animate-fade-in">
