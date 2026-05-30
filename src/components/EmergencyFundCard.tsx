@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Shield, Plus, Minus, Pencil, Trash2, History, Save, X } from 'lucide-react';
+import DatePickerField from '@/components/DatePickerField';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -157,7 +158,7 @@ export default function EmergencyFundCard({ month, year }: Props) {
             </div>
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Date</label>
-              <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className="h-11 rounded-xl mt-1" />
+              <DatePickerField value={form.date} onChange={(v) => setForm(f => ({ ...f, date: v }))} className="h-11 rounded-xl mt-1" />
             </div>
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Notes (optional)</label>
