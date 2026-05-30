@@ -9,6 +9,8 @@ export interface CustomLedger {
   name: string;
   side: 'in' | 'out';
   created_at: string;
+  hidden?: boolean;
+  synced?: boolean;
 }
 
 export const PROTECTED_IN = ['Bank Accounts', 'Vouchers', 'Lended'];
