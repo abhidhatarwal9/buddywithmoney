@@ -75,22 +75,48 @@ const Dashboard = () => {
   const { user: __dashUser } = useAuth();
   const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const outLedgersDash = useCustomLedgers('out');
+  const inLedgersDash = useCustomLedgers('in');
   const emiLedgerId = (outLedgersDash.data || []).find(l => l.name.trim().toLowerCase() === 'emis')?.id;
+  // Hidden ledgers are excluded from all calculations; synced ledgers carry across months.
+  const hiddenIds = new Set<string>([
+    ...((outLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
+  ]);
+  const syncedIds = new Set<string>([
+    ...((outLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+  ]);
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi'],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...hiddenIds].sort().join(','), [...syncedIds].sort().join(',')],
     queryFn: async () => {
-      const { data, error } = await supabase.from('ledger_entries' as any)
+      // Windowed entries (non-synced, non-hidden, non-EMI)
+      const { data: windowed, error } = await supabase.from('ledger_entries' as any)
         .select('custom_ledger_id, amount, is_settled, ledger_type')
         .gte('date', fmtD(dashWinStart)).lt('date', fmtD(dashWinEnd))
         .not('custom_ledger_id', 'is', null);
       if (error) throw error;
+      // All-time entries from synced ledgers
+      let syncedRows: any[] = [];
+      if (syncedIds.size > 0) {
+        const { data: sData, error: sErr } = await supabase.from('ledger_entries' as any)
+          .select('custom_ledger_id, amount, is_settled, ledger_type')
+          .in('custom_ledger_id', [...syncedIds]);
+        if (sErr) throw sErr;
+        syncedRows = sData || [];
+      }
       let inSum = 0, outSum = 0;
-      for (const r of (data as any[])) {
-        if (r.is_settled) continue;
-        if (emiLedgerId && r.custom_ledger_id === emiLedgerId) continue; // exclude EMI
+      const acc = (r: any) => {
+        if (r.is_settled) return;
+        if (hiddenIds.has(r.custom_ledger_id)) return;
+        if (emiLedgerId && r.custom_ledger_id === emiLedgerId) return;
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
+      };
+      for (const r of (windowed as any[])) {
+        if (syncedIds.has(r.custom_ledger_id)) continue; // counted via syncedRows
+        acc(r);
       }
+      for (const r of syncedRows) acc(r);
       return { inSum, outSum };
     },
     enabled: !!__dashUser,
@@ -121,6 +147,19 @@ const Dashboard = () => {
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+  const allTimeInvestment = allSavings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+
+  // Monthly salary from profile → drives investment %
+  const profileQ = useQuery({
+    queryKey: ['profile_salary', __dashUser?.id],
+    queryFn: async () => {
+      const { data } = await supabase.from('profiles').select('monthly_salary').eq('user_id', __dashUser!.id).maybeSingle();
+      return Number(data?.monthly_salary || 0);
+    },
+    enabled: !!__dashUser,
+  });
+  const monthlySalary = profileQ.data || 0;
+  const investmentPct = monthlySalary > 0 ? (allTimeInvestment / monthlySalary) * 100 : 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
   const alerts: string[] = [];
@@ -226,33 +265,39 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         ))}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Banknote className="w-5 h-5 text-emerald-500" /></div>
-              <div>
-                <p className="text-xs text-muted-foreground">Money You Can Spend</p>
-                <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>{formatAmount(moneyCanSpend)}</p>
-              </div>
+      <Card className="border-0 shadow-md bg-gradient-to-br from-emerald-500/10 to-teal-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl">
+        <CardContent className="p-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Banknote className="w-5 h-5 text-emerald-500" /></div>
+            <div>
+              <p className="text-xs text-muted-foreground">Money You Can Spend</p>
+              <p className={`text-2xl font-bold ${moneyCanSpend >= 0 ? 'text-emerald-500' : 'text-destructive'}`}>{formatAmount(moneyCanSpend)}</p>
             </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center"><Shield className="w-4 h-4 text-indigo-500" /></div>
+              <p className="text-[11px] text-muted-foreground">Emergency Fund</p>
+            </div>
+            <p className="text-lg font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
-          <CardContent className="p-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center"><Shield className="w-5 h-5 text-indigo-500" /></div>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">Emergency Fund</p>
-                  <button onClick={() => setHideAmounts(!hideAmounts)} className="text-muted-foreground hover:text-foreground transition-colors p-0.5 active:scale-90">
-                    {hideAmounts ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                  </button>
-                </div>
-                <p className="text-2xl font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
-              </div>
+        <Card className="border-0 shadow-md bg-gradient-to-br from-teal-500/10 to-cyan-500/10 dark:from-teal-900/20 dark:to-cyan-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center"><PiggyBank className="w-4 h-4 text-teal-500" /></div>
+              <p className="text-[11px] text-muted-foreground">All-Time Investment</p>
             </div>
+            <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
+            {monthlySalary > 0 && (
+              <p className="text-[10px] text-muted-foreground mt-0.5">{investmentPct.toFixed(1)}% of monthly salary</p>
+            )}
           </CardContent>
         </Card>
       </div>

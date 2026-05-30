@@ -28,6 +28,8 @@ import Founder from "@/pages/Founder";
 import LedgerPage from "@/pages/LedgerPage";
 import AppearancePage from "@/pages/AppearancePage";
 import ScanReceiptPage from "@/pages/ScanReceiptPage";
+import LedgerEntryPage from "@/pages/LedgerEntryPage";
+import WelcomeSplash from "@/components/WelcomeSplash";
 import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
 
@@ -45,6 +47,7 @@ const App = () => (
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
+        <WelcomeSplash />
         <CurrencyProvider>
           <MonthYearProvider>
             <TooltipProvider>
@@ -71,6 +74,8 @@ const App = () => (
                 <Route path="/outgoing" element={<ProtectedRoute><OutgoingPage /></ProtectedRoute>} />
                 <Route path="/incoming/ledger/:id" element={<ProtectedRoute><LedgerPage side="in" /></ProtectedRoute>} />
                 <Route path="/outgoing/ledger/:id" element={<ProtectedRoute><LedgerPage side="out" /></ProtectedRoute>} />
+                <Route path="/incoming/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="in" /></ProtectedRoute>} />
+                <Route path="/outgoing/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="out" /></ProtectedRoute>} />
                 <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />

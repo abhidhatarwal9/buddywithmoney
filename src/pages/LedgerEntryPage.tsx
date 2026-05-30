@@ -1,0 +1,216 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCurrency } from '@/contexts/CurrencyContext';
+import { isEmiLedger } from '@/hooks/useCustomLedgers';
+import DetailPageShell from '@/components/DetailPageShell';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import DatePickerField from '@/components/DatePickerField';
+import { Save, Trash2, CheckCircle2, Circle } from 'lucide-react';
+import { toast } from 'sonner';
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+type Side = 'in' | 'out';
+
+export default function LedgerEntryPage({ side }: { side: Side }) {
+  const { lid, eid } = useParams<{ lid: string; eid: string }>();
+  const nav = useNavigate();
+  const { user } = useAuth();
+  const { currency } = useCurrency();
+  const qc = useQueryClient();
+  const isNew = eid === 'new';
+  const back = `/${side === 'in' ? 'incoming' : 'outgoing'}/ledger/${lid}`;
+
+  const ledgerQ = useQuery({
+    queryKey: ['custom_ledger_one', lid],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('custom_ledgers' as any).select('*').eq('id', lid!).maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+    enabled: !!lid,
+  });
+  const ledgerName = ledgerQ.data?.name || 'Ledger';
+  const recurring = isEmiLedger(ledgerName);
+
+  const entryQ = useQuery({
+    queryKey: ['ledger_entry_one', eid],
+    queryFn: async () => {
+      if (isNew) return null;
+      const { data, error } = await supabase.from('ledger_entries' as any).select('*').eq('id', eid!).maybeSingle();
+      if (error) throw error;
+      return data as any;
+    },
+    enabled: !!eid && !isNew,
+  });
+
+  const today = new Date().toISOString().split('T')[0];
+  const [form, setForm] = useState({
+    person_name: '',
+    amount: '',
+    date: today,
+    notes: '',
+    is_settled: false,
+    emi_months: '',
+    emi_end_month: '' as string | number,
+    emi_end_year: '' as string | number,
+  });
+
+  useEffect(() => {
+    if (!isNew && entryQ.data) {
+      setForm({
+        person_name: entryQ.data.person_name || '',
+        amount: String(entryQ.data.amount || ''),
+        date: entryQ.data.date || today,
+        notes: entryQ.data.notes || '',
+        is_settled: !!entryQ.data.is_settled,
+        emi_months: entryQ.data.emi_months ? String(entryQ.data.emi_months) : '',
+        emi_end_month: entryQ.data.emi_end_month || '',
+        emi_end_year: entryQ.data.emi_end_year || '',
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entryQ.data, isNew]);
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['custom_ledger_entries'] });
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals'] });
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals_dash'] });
+    qc.invalidateQueries({ queryKey: ['emi_total'] });
+    qc.invalidateQueries({ queryKey: ['ledger_entry_one'] });
+  };
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const payload: any = {
+        person_name: form.person_name.trim(),
+        amount: Number(form.amount),
+        date: form.date,
+        notes: form.notes || null,
+        is_settled: form.is_settled,
+      };
+      if (recurring) {
+        payload.emi_months = form.emi_months ? Number(form.emi_months) : null;
+        payload.emi_end_month = form.emi_end_month ? Number(form.emi_end_month) : null;
+        payload.emi_end_year = form.emi_end_year ? Number(form.emi_end_year) : null;
+      }
+      if (isNew) {
+        const { error } = await supabase.from('ledger_entries' as any).insert({
+          ...payload,
+          user_id: user!.id,
+          ledger_type: side === 'in' ? 'lended' : 'borrowed',
+          custom_ledger_id: lid,
+        });
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('ledger_entries' as any).update(payload).eq('id', eid!);
+        if (error) throw error;
+      }
+    },
+    onSuccess: () => { invalidate(); toast.success(isNew ? 'Entry added' : 'Updated'); nav(back); },
+    onError: (e: any) => toast.error(e.message || 'Failed'),
+  });
+
+  const remove = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('ledger_entries' as any).delete().eq('id', eid!);
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidate(); toast.success('Deleted'); nav(back); },
+  });
+
+  // Auto-compute end month/year from months OR vice-versa
+  useEffect(() => {
+    if (!recurring) return;
+    if (form.emi_months && form.date && (!form.emi_end_month || !form.emi_end_year)) {
+      const d = new Date(form.date);
+      d.setMonth(d.getMonth() + Number(form.emi_months) - 1);
+      setForm(f => ({ ...f, emi_end_month: d.getMonth() + 1, emi_end_year: d.getFullYear() }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.emi_months]);
+
+  const grad = side === 'in' ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
+  const accent = side === 'in' ? 'text-emerald-600' : 'text-rose-600';
+
+  return (
+    <DetailPageShell title={isNew ? `New ${recurring ? 'EMI' : 'Entry'}` : (recurring ? 'EMI Entry' : 'Entry')} closeTo={back}>
+      <Card className="border-0 shadow-md rounded-3xl">
+        <CardContent className="p-4 space-y-3">
+          <div>
+            <p className={`text-xs font-semibold uppercase tracking-wide bg-gradient-to-r ${grad} bg-clip-text text-transparent`}>{ledgerName}</p>
+          </div>
+
+          <Field label={recurring ? 'EMI name (e.g. ICICI Card EMI)' : 'Source / Person name'}>
+            <Input value={form.person_name} onChange={e => setForm(f => ({ ...f, person_name: e.target.value }))} className="h-11 rounded-xl" />
+          </Field>
+
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={`Amount (${currency.symbol})`}>
+              <Input type="number" inputMode="decimal" step="0.001" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="h-11 rounded-xl" />
+            </Field>
+            <Field label={recurring ? 'Start date' : 'Date'}>
+              <DatePickerField value={form.date} onChange={(v) => setForm(f => ({ ...f, date: v }))} className="h-11 text-sm" />
+            </Field>
+          </div>
+
+          {recurring && (
+            <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-3 space-y-3">
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">EMI Duration</p>
+              <Field label="Total months">
+                <Input type="number" inputMode="numeric" min="1" max="240" value={form.emi_months} onChange={e => setForm(f => ({ ...f, emi_months: e.target.value }))} className="h-11 rounded-xl" placeholder="e.g. 12" />
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="End month">
+                  <select value={form.emi_end_month} onChange={e => setForm(f => ({ ...f, emi_end_month: e.target.value }))} className="h-11 rounded-xl border border-input bg-background px-3 text-sm w-full">
+                    <option value="">—</option>
+                    {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                  </select>
+                </Field>
+                <Field label="End year">
+                  <Input type="number" min="2020" max="2099" value={form.emi_end_year} onChange={e => setForm(f => ({ ...f, emi_end_year: e.target.value }))} className="h-11 rounded-xl" />
+                </Field>
+              </div>
+            </div>
+          )}
+
+          <Field label="Notes (optional)">
+            <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-11 rounded-xl" />
+          </Field>
+
+          {!isNew && (
+            <button onClick={() => setForm(f => ({ ...f, is_settled: !f.is_settled }))} className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-muted/40 active:scale-[0.98] transition">
+              <span className="text-sm font-medium">Settled</span>
+              {form.is_settled ? <CheckCircle2 className={`w-5 h-5 ${accent}`} /> : <Circle className="w-5 h-5 text-muted-foreground" />}
+            </button>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <Button onClick={() => save.mutate()} disabled={!form.person_name.trim() || !form.amount} className="flex-1 h-12 rounded-2xl gap-2">
+              <Save className="w-5 h-5" /> {isNew ? 'Save' : 'Update'}
+            </Button>
+            {!isNew && (
+              <Button variant="destructive" className="h-12 rounded-2xl px-4" onClick={() => { if (confirm('Delete this entry?')) remove.mutate(); }}>
+                <Trash2 className="w-5 h-5" />
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </DetailPageShell>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</label>
+      {children}
+    </div>
+  );
+}
