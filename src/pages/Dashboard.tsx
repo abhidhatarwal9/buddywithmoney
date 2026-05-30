@@ -147,6 +147,19 @@ const Dashboard = () => {
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+  const allTimeInvestment = allSavings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
+
+  // Monthly salary from profile → drives investment %
+  const profileQ = useQuery({
+    queryKey: ['profile_salary', __dashUser?.id],
+    queryFn: async () => {
+      const { data } = await supabase.from('profiles').select('monthly_salary').eq('user_id', __dashUser!.id).maybeSingle();
+      return Number(data?.monthly_salary || 0);
+    },
+    enabled: !!__dashUser,
+  });
+  const monthlySalary = profileQ.data || 0;
+  const investmentPct = monthlySalary > 0 ? (allTimeInvestment / monthlySalary) * 100 : 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
   const alerts: string[] = [];
