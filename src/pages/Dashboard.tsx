@@ -75,22 +75,48 @@ const Dashboard = () => {
   const { user: __dashUser } = useAuth();
   const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const outLedgersDash = useCustomLedgers('out');
+  const inLedgersDash = useCustomLedgers('in');
   const emiLedgerId = (outLedgersDash.data || []).find(l => l.name.trim().toLowerCase() === 'emis')?.id;
+  // Hidden ledgers are excluded from all calculations; synced ledgers carry across months.
+  const hiddenIds = new Set<string>([
+    ...((outLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
+  ]);
+  const syncedIds = new Set<string>([
+    ...((outLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+  ]);
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi'],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...hiddenIds].sort().join(','), [...syncedIds].sort().join(',')],
     queryFn: async () => {
-      const { data, error } = await supabase.from('ledger_entries' as any)
+      // Windowed entries (non-synced, non-hidden, non-EMI)
+      const { data: windowed, error } = await supabase.from('ledger_entries' as any)
         .select('custom_ledger_id, amount, is_settled, ledger_type')
         .gte('date', fmtD(dashWinStart)).lt('date', fmtD(dashWinEnd))
         .not('custom_ledger_id', 'is', null);
       if (error) throw error;
+      // All-time entries from synced ledgers
+      let syncedRows: any[] = [];
+      if (syncedIds.size > 0) {
+        const { data: sData, error: sErr } = await supabase.from('ledger_entries' as any)
+          .select('custom_ledger_id, amount, is_settled, ledger_type')
+          .in('custom_ledger_id', [...syncedIds]);
+        if (sErr) throw sErr;
+        syncedRows = sData || [];
+      }
       let inSum = 0, outSum = 0;
-      for (const r of (data as any[])) {
-        if (r.is_settled) continue;
-        if (emiLedgerId && r.custom_ledger_id === emiLedgerId) continue; // exclude EMI
+      const acc = (r: any) => {
+        if (r.is_settled) return;
+        if (hiddenIds.has(r.custom_ledger_id)) return;
+        if (emiLedgerId && r.custom_ledger_id === emiLedgerId) return;
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
+      };
+      for (const r of (windowed as any[])) {
+        if (syncedIds.has(r.custom_ledger_id)) continue; // counted via syncedRows
+        acc(r);
       }
+      for (const r of syncedRows) acc(r);
       return { inSum, outSum };
     },
     enabled: !!__dashUser,
