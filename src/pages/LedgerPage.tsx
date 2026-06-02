@@ -150,7 +150,7 @@ export default function LedgerPage({ side }: { side: Side }) {
         </Card>
       )}
 
-      {/* Hide & Sync toggles */}
+      {/* Per-month + Sync toggles */}
       <Card className="border-0 shadow-sm rounded-2xl">
         <CardContent className="p-3 space-y-2">
           <div className="flex items-center justify-between gap-3 px-1 py-1.5">
@@ -169,17 +169,23 @@ export default function LedgerPage({ side }: { side: Side }) {
           </div>
           <div className="flex items-center justify-between gap-3 px-1 py-1.5 border-t border-border/50">
             <div className="flex items-center gap-2 min-w-0">
-              <EyeOff className="w-4 h-4 text-muted-foreground shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold">Hide from calculations</p>
-                <p className="text-[10px] text-muted-foreground">Entries here won't count in any totals.</p>
+                <p className="text-sm font-semibold">Settled (this month)</p>
+                <p className="text-[10px] text-muted-foreground">Marks all entries as settled for {label} only.</p>
               </div>
             </div>
-            <Switch
-              checked={isHidden}
-              disabled={updateLedger.isPending}
-              onCheckedChange={(v) => updateLedger.mutate({ hidden: v })}
-            />
+            <Switch checked={monthSettled} onCheckedChange={toggleMonthSettled} />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-1 py-1.5 border-t border-border/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <EyeOff className="w-4 h-4 text-muted-foreground shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Hide from calculations (this month)</p>
+                <p className="text-[10px] text-muted-foreground">Excludes this ledger from totals for {label} only.</p>
+              </div>
+            </div>
+            <Switch checked={monthHidden} onCheckedChange={toggleMonthHidden} />
           </div>
         </CardContent>
       </Card>
