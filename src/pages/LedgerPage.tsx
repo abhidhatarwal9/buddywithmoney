@@ -120,7 +120,7 @@ export default function LedgerPage({ side }: { side: Side }) {
   const isIn = side === 'in';
   const grad = isIn ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
   const back = isIn ? '/incoming' : '/outgoing';
-  const total = (entriesQ.data || []).reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
+  const total = monthSettled ? 0 : (entriesQ.data || []).reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
 
   return (
     <div className="space-y-4">
