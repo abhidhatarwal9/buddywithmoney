@@ -9,8 +9,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat, CheckCircle2 } from 'lucide-react';
 import { isEmiLedger, PROTECTED_IN, PROTECTED_OUT } from '@/hooks/useCustomLedgers';
+import { getFlag, setFlag } from '@/lib/ledgerMonthFlags';
 import { toast } from 'sonner';
 
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
