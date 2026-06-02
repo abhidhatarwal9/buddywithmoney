@@ -78,6 +78,7 @@ const App = () => (
                 <Route path="/incoming/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="in" /></ProtectedRoute>} />
                 <Route path="/outgoing/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="out" /></ProtectedRoute>} />
                 <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
+                <Route path="/investments" element={<ProtectedRoute><Investments /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
