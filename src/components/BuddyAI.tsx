@@ -139,16 +139,10 @@ export default function BuddyAI({ financialContext }: Props) {
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
               <Sparkles className="w-6 h-6" />
-              <p className="text-xs text-center">Ask me anything about your money — or tap a quick action below.</p>
+              <p className="text-xs text-center font-medium text-foreground/80">{dailyInsight}</p>
+              <p className="text-[10px] text-center">Tap a quick action — or type below.</p>
               <div className="flex flex-wrap gap-1 justify-center">
-                {[
-                  { label: '📊 Spending insights', q: 'Give me my week-over-week spending insights and trends.' },
-                  { label: '🚨 Anomaly check', q: 'Detect any unusual spikes or anomalies in my recent spending.' },
-                  { label: '🎯 Goal coach', q: 'I want a goal coach plan: what should I do before my next salary?' },
-                  { label: '🔮 What-if', q: 'What-if simulator: what happens if I cut discretionary spending by 20%?' },
-                  { label: '🔥 Roast me', q: 'Roast my spending honestly.' },
-                  { label: '💡 Save more', q: 'Give me 3 specific tips to save more this cycle.' },
-                ].map(b => (
+                {dailyActions.map(b => (
                   <button key={b.label} onClick={() => sendMessage(b.q)} className="text-[10px] px-2 py-1 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors active:scale-95">{b.label}</button>
                 ))}
               </div>
