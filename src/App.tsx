@@ -29,6 +29,7 @@ import LedgerPage from "@/pages/LedgerPage";
 import AppearancePage from "@/pages/AppearancePage";
 import ScanReceiptPage from "@/pages/ScanReceiptPage";
 import LedgerEntryPage from "@/pages/LedgerEntryPage";
+import Investments from "@/pages/Investments";
 import WelcomeSplash from "@/components/WelcomeSplash";
 import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
