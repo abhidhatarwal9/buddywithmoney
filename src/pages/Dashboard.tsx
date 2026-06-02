@@ -167,7 +167,8 @@ const Dashboard = () => {
     enabled: !!__dashUser,
   });
   const monthlySalary = profileQ.data || 0;
-  const investmentPct = monthlySalary > 0 ? (allTimeInvestment / monthlySalary) * 100 : 0;
+  // Investment % = THIS MONTH investments / monthly salary
+  const investmentPct = monthlySalary > 0 ? (totalSavings / monthlySalary) * 100 : 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
   const alerts: string[] = [];
