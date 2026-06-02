@@ -217,7 +217,7 @@ export default function LedgerPage({ side }: { side: Side }) {
               ))}
             </div>
             <div className="flex items-center justify-between px-3 py-3 bg-muted/30 border-t border-border/60 text-sm font-bold">
-              <span className="text-foreground">Total{treatAsRecurring ? ' (per month)' : ''}{isHidden ? ' · hidden' : ''}</span>
+              <span className="text-foreground">Total{treatAsRecurring ? ' (per month)' : ''}{monthHidden ? ' · hidden this month' : ''}{monthSettled ? ' · settled' : ''}</span>
               <span className={isIn ? 'text-emerald-600' : 'text-rose-600'}>{formatAmount(total)}</span>
             </div>
           </div>
