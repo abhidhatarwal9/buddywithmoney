@@ -41,11 +41,31 @@ export default function LedgerPage({ side }: { side: Side }) {
 
   const ledgerName = ledgerQ.data?.name || 'Ledger';
   const isSynced = !!ledgerQ.data?.synced;
-  const isHidden = !!ledgerQ.data?.hidden;
   const recurring = isEmiLedger(ledgerName);
   const protectedNames = side === 'in' ? PROTECTED_IN : PROTECTED_OUT;
   const isProtected = protectedNames.some(p => p.toLowerCase() === ledgerName.toLowerCase());
   const treatAsRecurring = recurring || isSynced;
+
+  // Per-month flags (localStorage)
+  const [monthHidden, setMonthHidden] = useState(() => id ? getFlag('hidden', id, year, month) : false);
+  const [monthSettled, setMonthSettled] = useState(() => id ? getFlag('settled', id, year, month) : false);
+  useEffect(() => {
+    if (!id) return;
+    setMonthHidden(getFlag('hidden', id, year, month));
+    setMonthSettled(getFlag('settled', id, year, month));
+  }, [id, year, month]);
+  const toggleMonthHidden = (v: boolean) => {
+    if (!id) return;
+    setFlag('hidden', id, year, month, v);
+    setMonthHidden(v);
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals_dash'] });
+  };
+  const toggleMonthSettled = (v: boolean) => {
+    if (!id) return;
+    setFlag('settled', id, year, month, v);
+    setMonthSettled(v);
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals_dash'] });
+  };
 
   const startStr = fmt(winStart);
   const endStr = fmt(winEnd);
