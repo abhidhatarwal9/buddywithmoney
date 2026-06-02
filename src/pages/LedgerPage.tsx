@@ -9,8 +9,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat, CheckCircle2 } from 'lucide-react';
 import { isEmiLedger, PROTECTED_IN, PROTECTED_OUT } from '@/hooks/useCustomLedgers';
+import { getFlag, setFlag } from '@/lib/ledgerMonthFlags';
 import { toast } from 'sonner';
 
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -40,11 +41,31 @@ export default function LedgerPage({ side }: { side: Side }) {
 
   const ledgerName = ledgerQ.data?.name || 'Ledger';
   const isSynced = !!ledgerQ.data?.synced;
-  const isHidden = !!ledgerQ.data?.hidden;
   const recurring = isEmiLedger(ledgerName);
   const protectedNames = side === 'in' ? PROTECTED_IN : PROTECTED_OUT;
   const isProtected = protectedNames.some(p => p.toLowerCase() === ledgerName.toLowerCase());
   const treatAsRecurring = recurring || isSynced;
+
+  // Per-month flags (localStorage)
+  const [monthHidden, setMonthHidden] = useState(() => id ? getFlag('hidden', id, year, month) : false);
+  const [monthSettled, setMonthSettled] = useState(() => id ? getFlag('settled', id, year, month) : false);
+  useEffect(() => {
+    if (!id) return;
+    setMonthHidden(getFlag('hidden', id, year, month));
+    setMonthSettled(getFlag('settled', id, year, month));
+  }, [id, year, month]);
+  const toggleMonthHidden = (v: boolean) => {
+    if (!id) return;
+    setFlag('hidden', id, year, month, v);
+    setMonthHidden(v);
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals_dash'] });
+  };
+  const toggleMonthSettled = (v: boolean) => {
+    if (!id) return;
+    setFlag('settled', id, year, month, v);
+    setMonthSettled(v);
+    qc.invalidateQueries({ queryKey: ['custom_ledger_totals_dash'] });
+  };
 
   const startStr = fmt(winStart);
   const endStr = fmt(winEnd);
@@ -99,7 +120,7 @@ export default function LedgerPage({ side }: { side: Side }) {
   const isIn = side === 'in';
   const grad = isIn ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
   const back = isIn ? '/incoming' : '/outgoing';
-  const total = (entriesQ.data || []).reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
+  const total = monthSettled ? 0 : (entriesQ.data || []).reduce((s, e) => s + (e.is_settled ? 0 : Number(e.amount)), 0);
 
   return (
     <div className="space-y-4">
@@ -129,7 +150,7 @@ export default function LedgerPage({ side }: { side: Side }) {
         </Card>
       )}
 
-      {/* Hide & Sync toggles */}
+      {/* Per-month + Sync toggles */}
       <Card className="border-0 shadow-sm rounded-2xl">
         <CardContent className="p-3 space-y-2">
           <div className="flex items-center justify-between gap-3 px-1 py-1.5">
@@ -148,17 +169,23 @@ export default function LedgerPage({ side }: { side: Side }) {
           </div>
           <div className="flex items-center justify-between gap-3 px-1 py-1.5 border-t border-border/50">
             <div className="flex items-center gap-2 min-w-0">
-              <EyeOff className="w-4 h-4 text-muted-foreground shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold">Hide from calculations</p>
-                <p className="text-[10px] text-muted-foreground">Entries here won't count in any totals.</p>
+                <p className="text-sm font-semibold">Settled (this month)</p>
+                <p className="text-[10px] text-muted-foreground">Marks all entries as settled for {label} only.</p>
               </div>
             </div>
-            <Switch
-              checked={isHidden}
-              disabled={updateLedger.isPending}
-              onCheckedChange={(v) => updateLedger.mutate({ hidden: v })}
-            />
+            <Switch checked={monthSettled} onCheckedChange={toggleMonthSettled} />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-1 py-1.5 border-t border-border/50">
+            <div className="flex items-center gap-2 min-w-0">
+              <EyeOff className="w-4 h-4 text-muted-foreground shrink-0" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Hide from calculations (this month)</p>
+                <p className="text-[10px] text-muted-foreground">Excludes this ledger from totals for {label} only.</p>
+              </div>
+            </div>
+            <Switch checked={monthHidden} onCheckedChange={toggleMonthHidden} />
           </div>
         </CardContent>
       </Card>
@@ -178,7 +205,7 @@ export default function LedgerPage({ side }: { side: Side }) {
                 <button
                   key={e.id}
                   onClick={() => navigate(`${back}/ledger/${id}/entry/${e.id}`)}
-                  className={`w-full flex items-center gap-2 px-3 py-3 hover:bg-muted/30 active:scale-[0.99] text-left ${e.is_settled ? 'opacity-50 line-through' : ''}`}
+                  className={`w-full flex items-center gap-2 px-3 py-3 hover:bg-muted/30 active:scale-[0.99] text-left ${(e.is_settled || monthSettled) ? 'opacity-50 line-through' : ''}`}
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{e.person_name}</p>
@@ -190,7 +217,7 @@ export default function LedgerPage({ side }: { side: Side }) {
               ))}
             </div>
             <div className="flex items-center justify-between px-3 py-3 bg-muted/30 border-t border-border/60 text-sm font-bold">
-              <span className="text-foreground">Total{treatAsRecurring ? ' (per month)' : ''}{isHidden ? ' · hidden' : ''}</span>
+              <span className="text-foreground">Total{treatAsRecurring ? ' (per month)' : ''}{monthHidden ? ' · hidden this month' : ''}{monthSettled ? ' · settled' : ''}</span>
               <span className={isIn ? 'text-emerald-600' : 'text-rose-600'}>{formatAmount(total)}</span>
             </div>
           </div>

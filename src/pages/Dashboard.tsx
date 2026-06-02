@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
 import { useLedger } from '@/hooks/useLedger';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Eye, EyeOff, Banknote, Shield, Award } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Banknote, Shield, Award, ChevronDown } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,6 +16,7 @@ import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
 import { useBadges } from '@/hooks/useBadges';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
+import { getFlaggedIds } from '@/lib/ledgerMonthFlags';
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
 const SAVINGS_COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(280, 60%, 55%)', 'hsl(0, 72%, 51%)', 'hsl(180, 60%, 50%)', 'hsl(330, 60%, 55%)'];
@@ -47,10 +50,12 @@ function detectSavingsFromTransactions(transactions: any[] | undefined): Record<
 }
 
 const Dashboard = () => {
+  const nav = useNavigate();
   const { month, year, setMonth, setYear, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const { formatAmount } = useCurrency();
   const [hideAmounts, setHideAmounts] = useState(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [showAlerts, setShowAlerts] = useState(false);
 
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
@@ -77,17 +82,19 @@ const Dashboard = () => {
   const outLedgersDash = useCustomLedgers('out');
   const inLedgersDash = useCustomLedgers('in');
   const emiLedgerId = (outLedgersDash.data || []).find(l => l.name.trim().toLowerCase() === 'emis')?.id;
-  // Hidden ledgers are excluded from all calculations; synced ledgers carry across months.
-  const hiddenIds = new Set<string>([
-    ...((outLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
-    ...((inLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
-  ]);
+  // Per-month flags (localStorage) for hidden / settled (this month only)
+  const allLedgerIds = [
+    ...((outLedgersDash.data || []).map(l => l.id)),
+    ...((inLedgersDash.data || []).map(l => l.id)),
+  ];
+  const monthHiddenIds = getFlaggedIds('hidden', allLedgerIds, year, month);
+  const monthSettledIds = getFlaggedIds('settled', allLedgerIds, year, month);
   const syncedIds = new Set<string>([
-    ...((outLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
-    ...((inLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+    ...((outLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
   ]);
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...hiddenIds].sort().join(','), [...syncedIds].sort().join(',')],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...monthHiddenIds].sort().join(','), [...monthSettledIds].sort().join(','), [...syncedIds].sort().join(',')],
     queryFn: async () => {
       // Windowed entries (non-synced, non-hidden, non-EMI)
       const { data: windowed, error } = await supabase.from('ledger_entries' as any)
@@ -107,7 +114,8 @@ const Dashboard = () => {
       let inSum = 0, outSum = 0;
       const acc = (r: any) => {
         if (r.is_settled) return;
-        if (hiddenIds.has(r.custom_ledger_id)) return;
+        if (monthSettledIds.has(r.custom_ledger_id)) return;
+        if (monthHiddenIds.has(r.custom_ledger_id)) return;
         if (emiLedgerId && r.custom_ledger_id === emiLedgerId) return;
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
@@ -159,7 +167,8 @@ const Dashboard = () => {
     enabled: !!__dashUser,
   });
   const monthlySalary = profileQ.data || 0;
-  const investmentPct = monthlySalary > 0 ? (allTimeInvestment / monthlySalary) * 100 : 0;
+  // Investment % = THIS MONTH investments / monthly salary
+  const investmentPct = monthlySalary > 0 ? (totalSavings / monthlySalary) * 100 : 0;
 
   const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
   const alerts: string[] = [];
@@ -288,41 +297,55 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           </CardContent>
         </Card>
 
-        <Card className="border-0 shadow-md bg-gradient-to-br from-teal-500/10 to-cyan-500/10 dark:from-teal-900/20 dark:to-cyan-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-1">
-              <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center"><PiggyBank className="w-4 h-4 text-teal-500" /></div>
-              <p className="text-[11px] text-muted-foreground">All-Time Investment</p>
-            </div>
-            <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
-            {monthlySalary > 0 && (
-              <p className="text-[10px] text-muted-foreground mt-0.5">{investmentPct.toFixed(1)}% of monthly salary</p>
-            )}
-          </CardContent>
-        </Card>
+        <button
+          onClick={() => nav('/investments')}
+          className="text-left rounded-2xl border-0 shadow-md bg-gradient-to-br from-teal-500/10 to-cyan-500/10 dark:from-teal-900/20 dark:to-cyan-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.97] press-soft p-4"
+        >
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center"><PiggyBank className="w-4 h-4 text-teal-500" /></div>
+            <p className="text-[11px] text-muted-foreground">Investments</p>
+          </div>
+          <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Tap to view breakdown →</p>
+        </button>
       </div>
-
-      {alerts.length > 0 && (
-        <Card className="border-destructive/30 bg-destructive/5 transition-all duration-300 animate-fade-in rounded-2xl">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <AlertTriangle className="w-4 h-4 text-destructive" />
-              <span className="text-sm font-semibold text-destructive">Smart Alerts</span>
-            </div>
-            {alerts.map((a, i) => (<p key={i} className="text-sm text-muted-foreground">⚠️ {a}</p>))}
-          </CardContent>
-        </Card>
-      )}
 
       {totalPlanned > 0 && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
-          <CardContent className="p-4">
-            <div className="flex items-center gap-2 mb-3"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
-            <p className="text-xs text-muted-foreground">Savings Rate (of Total Budget)</p>
-            <p className={`text-lg font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
-            <p className="text-xs text-muted-foreground mt-1">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-[11px] text-muted-foreground">Savings Rate</p>
+                <p className={`text-base font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
+                <p className="text-[10px] text-muted-foreground">of total budget</p>
+              </div>
+              <div>
+                <p className="text-[11px] text-muted-foreground">Investment %</p>
+                <p className={`text-base font-bold ${investmentPct >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{investmentPct.toFixed(1)}%</p>
+                <p className="text-[10px] text-muted-foreground">of monthly salary</p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
               {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
             </p>
+
+            <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
+              <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-destructive" />
+                  <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
+                </div>
+                <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-2 space-y-1">
+                {alerts.length === 0 ? (
+                  <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
+                ) : (
+                  alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
+                )}
+              </CollapsibleContent>
+            </Collapsible>
           </CardContent>
         </Card>
       )}

@@ -14,7 +14,8 @@ import { toast } from 'sonner';
 const SalaryBudgetPage = () => {
   const nav = useNavigate();
   const { month, year, label, cycleStart, cycleEnd, useCycle, salaryDate } = useMonthYear();
-  const { data: rows, isLoading } = useSalaryBudget(month, year);
+  const { data: rowsRaw, isLoading } = useSalaryBudget(month, year);
+  const rows = [...(rowsRaw || [])].sort((a, b) => Number(b.planned) - Number(a.planned));
   const { data: transactions } = useTransactions(month, year, useCycle && salaryDate ? cycleStart : undefined, useCycle && salaryDate ? cycleEnd : undefined);
   const actualMap = useActualByCategory(transactions);
   const { formatAmount } = useCurrency();

@@ -1,6 +1,11 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState } from 'react';
-import { Award } from 'lucide-react';
+import { Award, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 
 export interface BadgeDef {
   id: string;
@@ -20,6 +25,22 @@ interface Props {
 
 export default function BadgesDialog({ open, onOpenChange, badges }: Props) {
   const [selectedBadge, setSelectedBadge] = useState<BadgeDef | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const earnedCount = badges.filter(b => b.earned).length;
+
+  const clearAll = async () => {
+    if (!user) return;
+    setClearing(true);
+    const { error } = await supabase.from('badges').delete().eq('user_id', user.id);
+    setClearing(false);
+    setConfirm(false);
+    if (error) return toast.error('Failed to clear badges');
+    qc.invalidateQueries({ queryKey: ['badges'] });
+    toast.success('All badges cleared');
+  };
 
   return (
     <>
@@ -31,8 +52,23 @@ export default function BadgesDialog({ open, onOpenChange, badges }: Props) {
               <span className="bg-gradient-to-r from-amber-500 to-orange-400 bg-clip-text text-transparent">Badges Earned</span>
             </DialogTitle>
           </DialogHeader>
+
+          {earnedCount > 0 && (
+            confirm ? (
+              <div className="flex items-center gap-2 p-2 rounded-xl bg-destructive/10">
+                <p className="text-xs flex-1">Clear ALL badges? They can be re-earned later.</p>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setConfirm(false)} disabled={clearing}>Cancel</Button>
+                <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={clearAll} disabled={clearing}>Yes</Button>
+              </div>
+            ) : (
+              <Button size="sm" variant="outline" className="gap-1.5 self-start text-xs h-7" onClick={() => setConfirm(true)}>
+                <Trash2 className="w-3 h-3" /> Clear all badges
+              </Button>
+            )
+          )}
+
           <div className="space-y-2 max-h-[60vh] overflow-y-auto">
-            {badges.filter(b => b.earned).length === 0 && (
+            {earnedCount === 0 && (
               <p className="text-sm text-muted-foreground text-center py-4">No badges earned yet. Keep tracking your finances and chat with Buddy AI!</p>
             )}
             {badges.map(b => (
