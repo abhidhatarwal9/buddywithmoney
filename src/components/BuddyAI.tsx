@@ -38,6 +38,50 @@ function stripMarkdown(text: string): string {
 
 const CHAT_STORAGE_KEY = 'buddy_ai_chat_';
 
+// Daily-changing insights & quick actions (rotates every day)
+const DAILY_INSIGHTS = [
+  '💡 Tip: A 20% savings rate is the gold standard. Where are you today?',
+  '🎯 Try setting a weekly limit for "fun spend" — small wins add up.',
+  '📈 Your future self thanks you for every rupee you invest today.',
+  '🛒 Pause 24h before any unplanned purchase over your daily safe-spend.',
+  '🧾 Track tiny expenses — they\'re where most budgets quietly leak.',
+  '🏦 Emergency fund first. Investments grow better when you don\'t need to dip.',
+  '☕ The "latte factor" is real — review subscriptions you forgot about.',
+  '🔁 Automate one transfer to savings on payday. Done.',
+  '🎁 Reward yourself for hitting savings goals — guilt-free.',
+  '📊 Compare this month to last — small trends matter more than single days.',
+];
+
+const QUICK_ACTION_SETS = [
+  [
+    { label: '📊 Weekly insights', q: 'Give me my week-over-week spending insights and trends.' },
+    { label: '🚨 Anomaly check', q: 'Detect any unusual spikes or anomalies in my recent spending.' },
+    { label: '💡 Save more', q: 'Give me 3 specific tips to save more this cycle.' },
+    { label: '🎯 Goal coach', q: 'What should I do before my next salary to hit my goals?' },
+  ],
+  [
+    { label: '🔮 What-if', q: 'What-if I cut discretionary spending by 20%? Show me the impact.' },
+    { label: '🍔 Food spend', q: 'How much am I spending on food and dining? Is it healthy?' },
+    { label: '🧾 Subscription audit', q: 'Help me audit my recurring subscriptions and bills.' },
+    { label: '🔥 Roast me', q: 'Roast my spending honestly but with humour.' },
+  ],
+  [
+    { label: '📈 Investment check', q: 'Am I investing enough as a percentage of my income?' },
+    { label: '🛡️ EF status', q: 'Is my emergency fund big enough? What should I aim for?' },
+    { label: '💸 Top category', q: 'What\'s my biggest spending category and why?' },
+    { label: '🎉 Wins this month', q: 'What financial wins should I celebrate this month?' },
+  ],
+  [
+    { label: '📅 Cycle health', q: 'How many days are left in my salary cycle and how am I tracking?' },
+    { label: '🪙 Daily budget', q: 'What\'s a safe daily spend amount for me right now?' },
+    { label: '🚀 Next steps', q: 'Give me 3 next-step actions for the rest of this month.' },
+    { label: '🧘 Frugal score', q: 'Rate my frugality this month from 1 to 10 with reasoning.' },
+  ],
+];
+const dayIndex = Math.floor(Date.now() / 86400000);
+const dailyInsight = DAILY_INSIGHTS[dayIndex % DAILY_INSIGHTS.length];
+const dailyActions = QUICK_ACTION_SETS[dayIndex % QUICK_ACTION_SETS.length];
+
 export default function BuddyAI({ financialContext }: Props) {
   const { user } = useAuth();
   const chatKey = CHAT_STORAGE_KEY + (user?.id || 'anon');
