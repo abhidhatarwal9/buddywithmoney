@@ -82,17 +82,19 @@ const Dashboard = () => {
   const outLedgersDash = useCustomLedgers('out');
   const inLedgersDash = useCustomLedgers('in');
   const emiLedgerId = (outLedgersDash.data || []).find(l => l.name.trim().toLowerCase() === 'emis')?.id;
-  // Hidden ledgers are excluded from all calculations; synced ledgers carry across months.
-  const hiddenIds = new Set<string>([
-    ...((outLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
-    ...((inLedgersDash.data || []).filter(l => l.hidden).map(l => l.id)),
-  ]);
+  // Per-month flags (localStorage) for hidden / settled (this month only)
+  const allLedgerIds = [
+    ...((outLedgersDash.data || []).map(l => l.id)),
+    ...((inLedgersDash.data || []).map(l => l.id)),
+  ];
+  const monthHiddenIds = getFlaggedIds('hidden', allLedgerIds, year, month);
+  const monthSettledIds = getFlaggedIds('settled', allLedgerIds, year, month);
   const syncedIds = new Set<string>([
-    ...((outLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
-    ...((inLedgersDash.data || []).filter(l => l.synced && !l.hidden).map(l => l.id)),
+    ...((outLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
+    ...((inLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
   ]);
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...hiddenIds].sort().join(','), [...syncedIds].sort().join(',')],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...monthHiddenIds].sort().join(','), [...monthSettledIds].sort().join(','), [...syncedIds].sort().join(',')],
     queryFn: async () => {
       // Windowed entries (non-synced, non-hidden, non-EMI)
       const { data: windowed, error } = await supabase.from('ledger_entries' as any)
@@ -112,7 +114,8 @@ const Dashboard = () => {
       let inSum = 0, outSum = 0;
       const acc = (r: any) => {
         if (r.is_settled) return;
-        if (hiddenIds.has(r.custom_ledger_id)) return;
+        if (monthSettledIds.has(r.custom_ledger_id)) return;
+        if (monthHiddenIds.has(r.custom_ledger_id)) return;
         if (emiLedgerId && r.custom_ledger_id === emiLedgerId) return;
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
