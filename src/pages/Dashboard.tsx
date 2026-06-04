@@ -332,45 +332,36 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         </button>
       </div>
 
-      {totalPlanned > 0 && (
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-[11px] text-muted-foreground">Savings Rate</p>
-                <p className={`text-base font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
-                <p className="text-[10px] text-muted-foreground">of total budget</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Investment %</p>
-                <p className={`text-base font-bold ${investmentPct >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{investmentPct.toFixed(1)}%</p>
-                <p className="text-[10px] text-muted-foreground">of monthly salary</p>
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
-            </p>
+      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
+          <div className="text-center py-1">
+            <p className="text-[11px] text-muted-foreground">Monthly Savings Rate</p>
+            <p className={`text-3xl font-extrabold ${investmentPct >= 20 ? 'text-emerald-500' : investmentPct >= 10 ? 'text-amber-500' : 'text-destructive'}`}>{investmentPct.toFixed(1)}%</p>
+            <p className="text-[10px] text-muted-foreground">of monthly salary invested this month</p>
+          </div>
+          <p className="text-xs text-muted-foreground text-center">
+            {investmentPct >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : investmentPct >= 20 ? '👍 Healthy savings rate!' : investmentPct >= 10 ? '📈 Room to improve.' : monthlySalary > 0 ? '⚠️ Try to save more.' : 'Set your salary in Profile to track.'}
+          </p>
 
-            <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
-              <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-destructive" />
-                  <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
-                </div>
-                <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="pt-2 space-y-1">
-                {alerts.length === 0 ? (
-                  <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
-                ) : (
-                  alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          </CardContent>
-        </Card>
-      )}
+          <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
+            <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-destructive" />
+                <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2 space-y-1">
+              {alerts.length === 0 ? (
+                <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
+              ) : (
+                alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {savingsPieData.length > 0 && (
