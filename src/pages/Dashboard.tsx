@@ -259,6 +259,36 @@ Recent transactions: ${recentTxSummary}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
 Alerts: ${alerts.join('; ') || 'None'}.`;
 
+  // Personalized greeting that changes by hour + activity (rotates several times a day)
+  const profileNameQ = useQuery({
+    queryKey: ['profile_name', __dashUser?.id],
+    queryFn: async () => {
+      const { data } = await supabase.from('profiles').select('display_name, username').eq('user_id', __dashUser!.id).maybeSingle();
+      return (data?.display_name || data?.username || '').split(' ')[0] || '';
+    },
+    enabled: !!__dashUser,
+  });
+  const personalizedGreeting = useMemo(() => {
+    const name = profileNameQ.data || 'Buddy';
+    const hour = new Date().getHours();
+    const tod = hour < 5 ? 'Burning the midnight oil' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Late night check-in';
+    const variants: string[] = [];
+    if (investmentPct >= 20) variants.push(`${tod}, ${name}! 🌟 You've invested ${investmentPct.toFixed(0)}% of your salary this month — top tier.`);
+    else if (investmentPct >= 10) variants.push(`${tod}, ${name}! You're at ${investmentPct.toFixed(0)}% savings rate. Push a bit more?`);
+    else if (monthlySalary > 0) variants.push(`${tod}, ${name}! Savings rate is ${investmentPct.toFixed(0)}% — let's get it higher.`);
+    else variants.push(`${tod}, ${name}! Set your salary in Profile so I can coach you better.`);
+
+    if (alerts.length > 0) variants.push(`Hey ${name}, ${alerts.length} smart alert${alerts.length > 1 ? 's' : ''} need your attention today.`);
+    if (remainingBalance < 0) variants.push(`${name}, you're ${formatAmount(Math.abs(remainingBalance))} in the red — let's tighten things up.`);
+    else variants.push(`${name}, you have ${formatAmount(remainingBalance)} left for the rest of the cycle (${daysRemaining}d).`);
+    if (totalSavings > 0) variants.push(`Nice — ${formatAmount(totalSavings)} parked into savings this month, ${name}. Keep stacking.`);
+    if ((transactions.data || []).length === 0) variants.push(`${name}, no transactions logged yet this cycle. Add one to keep tracking sharp.`);
+
+    const seed = hour + (new Date().getDate() * 7);
+    return variants[seed % variants.length];
+  }, [profileNameQ.data, investmentPct, monthlySalary, alerts.length, remainingBalance, daysRemaining, totalSavings, transactions.data, formatAmount]);
+
+
   // Cards in the requested order
   const stats = [
     { label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
