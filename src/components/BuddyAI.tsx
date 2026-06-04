@@ -16,6 +16,7 @@ interface Message {
 
 interface Props {
   financialContext: string;
+  personalizedGreeting?: string;
 }
 
 function stripMarkdown(text: string): string {
@@ -82,7 +83,7 @@ const dayIndex = Math.floor(Date.now() / 86400000);
 const dailyInsight = DAILY_INSIGHTS[dayIndex % DAILY_INSIGHTS.length];
 const dailyActions = QUICK_ACTION_SETS[dayIndex % QUICK_ACTION_SETS.length];
 
-export default function BuddyAI({ financialContext }: Props) {
+export default function BuddyAI({ financialContext, personalizedGreeting }: Props) {
   const { user } = useAuth();
   const chatKey = CHAT_STORAGE_KEY + (user?.id || 'anon');
   const badges = useBadges();
