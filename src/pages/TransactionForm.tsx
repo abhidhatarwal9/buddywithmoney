@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DetailPageShell from '@/components/DetailPageShell';
 import DatePickerField from '@/components/DatePickerField';
+import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
