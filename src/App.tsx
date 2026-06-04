@@ -30,6 +30,7 @@ import AppearancePage from "@/pages/AppearancePage";
 import ScanReceiptPage from "@/pages/ScanReceiptPage";
 import LedgerEntryPage from "@/pages/LedgerEntryPage";
 import Investments from "@/pages/Investments";
+import Portfolio from "@/pages/Portfolio";
 import WelcomeSplash from "@/components/WelcomeSplash";
 import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -78,6 +79,7 @@ const App = () => (
                 <Route path="/incoming/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="in" /></ProtectedRoute>} />
                 <Route path="/outgoing/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="out" /></ProtectedRoute>} />
                 <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
+                <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
                 <Route path="/investments" element={<ProtectedRoute><Investments /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
