@@ -132,10 +132,32 @@ const Dashboard = () => {
   const customInTotal = ledgerTotalsQ.data?.inSum || 0;
   const customOutTotal = ledgerTotalsQ.data?.outSum || 0;
 
+  // EMI total (all entries, recurring across months) — included only when user toggles "Include EMIs"
+  const emiTotalQ = useQuery({
+    queryKey: ['emi_total', __dashUser?.id, emiLedgerId],
+    queryFn: async () => {
+      if (!emiLedgerId) return 0;
+      const { data } = await supabase.from('ledger_entries' as any)
+        .select('amount, is_settled').eq('custom_ledger_id', emiLedgerId);
+      return (data || []).filter((e: any) => !e.is_settled).reduce((s: number, e: any) => s + Number(e.amount), 0);
+    },
+    enabled: !!__dashUser && !!emiLedgerId,
+  });
+  const [includeEmi, setIncludeEmi] = useState<boolean>(() => {
+    try { return localStorage.getItem('bwm_include_emi') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    const read = () => { try { setIncludeEmi(localStorage.getItem('bwm_include_emi') === '1'); } catch { /* ignore */ } };
+    window.addEventListener('storage', read);
+    const i = setInterval(read, 1500);
+    return () => { window.removeEventListener('storage', read); clearInterval(i); };
+  }, []);
+  const emiInclusion = includeEmi ? (emiTotalQ.data || 0) : 0;
+
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
   const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal;
-  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal;
+  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal + emiInclusion;
   const remainingBalance = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
   const moneyCanSpend = remainingBalance - totalVariance;
