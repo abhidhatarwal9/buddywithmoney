@@ -24,6 +24,7 @@ interface Props {
   categories: SalaryBudget[];
   incomingRows: IncomingRow[];
   outgoingRows: OutgoingRow[];
+  inline?: boolean;
   onSave: (data: {
     category_id: string | null; category_name: string; date: string;
     amount: number; payment_method: string; notes: string | null; receipt_image_url: string | null;
@@ -32,7 +33,7 @@ interface Props {
   }) => void;
 }
 
-export default function ReceiptScanner({ open, onOpenChange, categories, incomingRows, outgoingRows, onSave }: Props) {
+export default function ReceiptScanner({ open, onOpenChange, categories, incomingRows, outgoingRows, inline, onSave }: Props) {
   const { user } = useAuth();
   const { currency, formatAmount } = useCurrency();
   const fileRef = useRef<HTMLInputElement>(null);
