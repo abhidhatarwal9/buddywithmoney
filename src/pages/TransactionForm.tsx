@@ -135,17 +135,30 @@ export default function TransactionFormPage() {
   const txSymbol = CURRENCIES.find(c => c.code === form.tx_currency)?.symbol || currency.symbol;
 
   return (
-    <DetailPageShell title={editing ? 'Edit Transaction' : 'Add Transaction'} closeTo="/transactions">
-      <form onSubmit={handleSubmit} className="space-y-2.5">
+    <DetailPageShell
+      title={editing ? 'Edit Transaction' : 'Add Transaction'}
+      closeTo="/transactions"
+      rightSlot={
+        <button
+          type="submit"
+          form="tx-form"
+          className="p-2 rounded-full bg-violet-500 text-white hover:bg-violet-600 active:scale-90 transition shadow-md"
+          aria-label="Save transaction"
+        >
+          <Check className="w-4 h-4" />
+        </button>
+      }
+    >
+      <form id="tx-form" onSubmit={handleSubmit} className="space-y-2">
         {/* Compact amount */}
-        <div className="rounded-2xl bg-gradient-to-br from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 p-3 border border-border/40">
+        <div className="rounded-2xl bg-gradient-to-br from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 p-2 border border-border/40">
           <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl font-bold text-muted-foreground">{txSymbol}</span>
+            <span className="text-xl font-bold text-muted-foreground">{txSymbol}</span>
             <Input
               type="number" inputMode="decimal" step="0.001" min="0" required
               value={form.amount}
               onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-              className="border-0 bg-transparent text-3xl font-bold text-center h-10 p-0 focus-visible:ring-0 shadow-none"
+              className="border-0 bg-transparent text-2xl font-bold text-center h-9 p-0 focus-visible:ring-0 shadow-none"
               placeholder="0.000"
             />
             <Select value={form.tx_currency} onValueChange={v => setForm(f => ({ ...f, tx_currency: v }))}>
@@ -161,7 +174,7 @@ export default function TransactionFormPage() {
               const c = categories?.find(x => x.id === v);
               setForm(f => ({ ...f, category_id: v, category_name: c?.source || '' }));
             }}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent>
                 {categories?.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}
               </SelectContent>
@@ -169,18 +182,18 @@ export default function TransactionFormPage() {
           </Field>
 
           <Field label="Date">
-            <DatePickerField value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="h-9 text-xs" />
+            <DatePickerField value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="h-8 text-xs" />
           </Field>
 
           <Field label="Payment">
             <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
 
           <Field label="Notes">
-            <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-9 text-xs" placeholder="Optional" />
+            <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-8 text-xs" placeholder="Optional" />
           </Field>
 
           <Field label="Deduct From">
@@ -193,7 +206,7 @@ export default function TransactionFormPage() {
                 setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
               }}
             >
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Bank/Voucher" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Bank/Voucher" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">— None —</SelectItem>
                 {deductLedgerIds.map(l => {
@@ -222,7 +235,7 @@ export default function TransactionFormPage() {
                 setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
               }}
             >
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Credit Card" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Credit Card" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">— None —</SelectItem>
                 {paidLedgerIds.map(l => {
@@ -242,7 +255,7 @@ export default function TransactionFormPage() {
           </Field>
         </div>
 
-        <Button type="submit" className="w-full h-11 rounded-2xl text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
+        <Button type="submit" className="w-full h-10 rounded-2xl text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
           {editing ? 'Save Changes' : 'Add Transaction'}
         </Button>
       </form>
