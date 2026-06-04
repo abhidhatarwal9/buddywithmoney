@@ -24,6 +24,7 @@ interface Props {
   categories: SalaryBudget[];
   incomingRows: IncomingRow[];
   outgoingRows: OutgoingRow[];
+  inline?: boolean;
   onSave: (data: {
     category_id: string | null; category_name: string; date: string;
     amount: number; payment_method: string; notes: string | null; receipt_image_url: string | null;
@@ -32,7 +33,7 @@ interface Props {
   }) => void;
 }
 
-export default function ReceiptScanner({ open, onOpenChange, categories, incomingRows, outgoingRows, onSave }: Props) {
+export default function ReceiptScanner({ open, onOpenChange, categories, incomingRows, outgoingRows, inline, onSave }: Props) {
   const { user } = useAuth();
   const { currency, formatAmount } = useCurrency();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -151,12 +152,9 @@ export default function ReceiptScanner({ open, onOpenChange, categories, incomin
 
   const txCurrencyInfo = CURRENCIES.find(c => c.code === (form.tx_currency || currency.code)) || currency;
 
-  return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>📷 Scan Receipt</DialogTitle></DialogHeader>
-
-        {step === 'pick' && (
+  const body = (
+    <>
+      {step === 'pick' && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Choose how to capture your receipt:</p>
             <div className="grid grid-cols-2 gap-3">
@@ -285,6 +283,17 @@ export default function ReceiptScanner({ open, onOpenChange, categories, incomin
             <Button type="submit" className="w-full">Confirm & Save</Button>
           </form>
         )}
+    </>
+  );
+
+  if (inline) {
+    return <div className="space-y-3">{body}</div>;
+  }
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>📷 Scan Receipt</DialogTitle></DialogHeader>
+        {body}
       </DialogContent>
     </Dialog>
   );

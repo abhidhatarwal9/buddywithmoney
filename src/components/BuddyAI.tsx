@@ -16,6 +16,7 @@ interface Message {
 
 interface Props {
   financialContext: string;
+  personalizedGreeting?: string;
 }
 
 function stripMarkdown(text: string): string {
@@ -82,7 +83,7 @@ const dayIndex = Math.floor(Date.now() / 86400000);
 const dailyInsight = DAILY_INSIGHTS[dayIndex % DAILY_INSIGHTS.length];
 const dailyActions = QUICK_ACTION_SETS[dayIndex % QUICK_ACTION_SETS.length];
 
-export default function BuddyAI({ financialContext }: Props) {
+export default function BuddyAI({ financialContext, personalizedGreeting }: Props) {
   const { user } = useAuth();
   const chatKey = CHAT_STORAGE_KEY + (user?.id || 'anon');
   const badges = useBadges();
@@ -183,6 +184,9 @@ export default function BuddyAI({ financialContext }: Props) {
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
               <Sparkles className="w-6 h-6" />
+              {personalizedGreeting && (
+                <p className="text-xs text-center font-semibold text-primary px-2">{personalizedGreeting}</p>
+              )}
               <p className="text-xs text-center font-medium text-foreground/80">{dailyInsight}</p>
               <p className="text-[10px] text-center">Tap a quick action — or type below.</p>
               <div className="flex flex-wrap gap-1 justify-center">

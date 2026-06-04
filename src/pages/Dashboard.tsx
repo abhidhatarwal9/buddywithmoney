@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
 import { useSavings, useAllSavings } from '@/hooks/useSavings';
@@ -132,10 +132,32 @@ const Dashboard = () => {
   const customInTotal = ledgerTotalsQ.data?.inSum || 0;
   const customOutTotal = ledgerTotalsQ.data?.outSum || 0;
 
+  // EMI total (all entries, recurring across months) — included only when user toggles "Include EMIs"
+  const emiTotalQ = useQuery({
+    queryKey: ['emi_total', __dashUser?.id, emiLedgerId],
+    queryFn: async () => {
+      if (!emiLedgerId) return 0;
+      const { data } = await supabase.from('ledger_entries' as any)
+        .select('amount, is_settled').eq('custom_ledger_id', emiLedgerId);
+      return (data || []).filter((e: any) => !e.is_settled).reduce((s: number, e: any) => s + Number(e.amount), 0);
+    },
+    enabled: !!__dashUser && !!emiLedgerId,
+  });
+  const [includeEmi, setIncludeEmi] = useState<boolean>(() => {
+    try { return localStorage.getItem('bwm_include_emi') === '1'; } catch { return false; }
+  });
+  useEffect(() => {
+    const read = () => { try { setIncludeEmi(localStorage.getItem('bwm_include_emi') === '1'); } catch { /* ignore */ } };
+    window.addEventListener('storage', read);
+    const i = setInterval(read, 1500);
+    return () => { window.removeEventListener('storage', read); clearInterval(i); };
+  }, []);
+  const emiInclusion = includeEmi ? (emiTotalQ.data || 0) : 0;
+
   const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
   const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
   const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal;
-  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal;
+  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal + emiInclusion;
   const remainingBalance = totalIncoming - totalOutgoing;
   const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
   const moneyCanSpend = remainingBalance - totalVariance;
@@ -237,6 +259,36 @@ Recent transactions: ${recentTxSummary}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
 Alerts: ${alerts.join('; ') || 'None'}.`;
 
+  // Personalized greeting that changes by hour + activity (rotates several times a day)
+  const profileNameQ = useQuery({
+    queryKey: ['profile_name', __dashUser?.id],
+    queryFn: async () => {
+      const { data } = await supabase.from('profiles').select('display_name, username').eq('user_id', __dashUser!.id).maybeSingle();
+      return (data?.display_name || data?.username || '').split(' ')[0] || '';
+    },
+    enabled: !!__dashUser,
+  });
+  const personalizedGreeting = useMemo(() => {
+    const name = profileNameQ.data || 'Buddy';
+    const hour = new Date().getHours();
+    const tod = hour < 5 ? 'Burning the midnight oil' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : hour < 21 ? 'Good evening' : 'Late night check-in';
+    const variants: string[] = [];
+    if (investmentPct >= 20) variants.push(`${tod}, ${name}! 🌟 You've invested ${investmentPct.toFixed(0)}% of your salary this month — top tier.`);
+    else if (investmentPct >= 10) variants.push(`${tod}, ${name}! You're at ${investmentPct.toFixed(0)}% savings rate. Push a bit more?`);
+    else if (monthlySalary > 0) variants.push(`${tod}, ${name}! Savings rate is ${investmentPct.toFixed(0)}% — let's get it higher.`);
+    else variants.push(`${tod}, ${name}! Set your salary in Profile so I can coach you better.`);
+
+    if (alerts.length > 0) variants.push(`Hey ${name}, ${alerts.length} smart alert${alerts.length > 1 ? 's' : ''} need your attention today.`);
+    if (remainingBalance < 0) variants.push(`${name}, you're ${formatAmount(Math.abs(remainingBalance))} in the red — let's tighten things up.`);
+    else variants.push(`${name}, you have ${formatAmount(remainingBalance)} left for the rest of the cycle (${daysRemaining}d).`);
+    if (totalSavings > 0) variants.push(`Nice — ${formatAmount(totalSavings)} parked into savings this month, ${name}. Keep stacking.`);
+    if ((transactions.data || []).length === 0) variants.push(`${name}, no transactions logged yet this cycle. Add one to keep tracking sharp.`);
+
+    const seed = hour + (new Date().getDate() * 7);
+    return variants[seed % variants.length];
+  }, [profileNameQ.data, investmentPct, monthlySalary, alerts.length, remainingBalance, daysRemaining, totalSavings, transactions.data, formatAmount]);
+
+
   // Cards in the requested order
   const stats = [
     { label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
@@ -310,45 +362,36 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         </button>
       </div>
 
-      {totalPlanned > 0 && (
-        <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
-          <CardContent className="p-4 space-y-3">
-            <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-[11px] text-muted-foreground">Savings Rate</p>
-                <p className={`text-base font-bold ${savingsRate >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{savingsRate.toFixed(1)}%</p>
-                <p className="text-[10px] text-muted-foreground">of total budget</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-muted-foreground">Investment %</p>
-                <p className={`text-base font-bold ${investmentPct >= 20 ? 'text-emerald-500' : 'text-amber-500'}`}>{investmentPct.toFixed(1)}%</p>
-                <p className="text-[10px] text-muted-foreground">of monthly salary</p>
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {savingsRate >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : savingsRate >= 20 ? '👍 Good savings rate!' : savingsRate >= 10 ? '📈 Room to improve.' : '⚠️ Try to save more.'}
-            </p>
+      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
+        <CardContent className="p-4 space-y-3">
+          <div className="flex items-center gap-2"><Activity className="w-4 h-4 text-indigo-500" /><span className="text-sm font-semibold text-foreground">Financial Health</span></div>
+          <div className="text-center py-1">
+            <p className="text-[11px] text-muted-foreground">Monthly Savings Rate</p>
+            <p className={`text-3xl font-extrabold ${investmentPct >= 20 ? 'text-emerald-500' : investmentPct >= 10 ? 'text-amber-500' : 'text-destructive'}`}>{investmentPct.toFixed(1)}%</p>
+            <p className="text-[10px] text-muted-foreground">of monthly salary invested this month</p>
+          </div>
+          <p className="text-xs text-muted-foreground text-center">
+            {investmentPct >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : investmentPct >= 20 ? '👍 Healthy savings rate!' : investmentPct >= 10 ? '📈 Room to improve.' : monthlySalary > 0 ? '⚠️ Try to save more.' : 'Set your salary in Profile to track.'}
+          </p>
 
-            <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
-              <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-destructive" />
-                  <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
-                </div>
-                <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="pt-2 space-y-1">
-                {alerts.length === 0 ? (
-                  <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
-                ) : (
-                  alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          </CardContent>
-        </Card>
-      )}
+          <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
+            <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-destructive" />
+                <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2 space-y-1">
+              {alerts.length === 0 ? (
+                <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
+              ) : (
+                alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
+              )}
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {savingsPieData.length > 0 && (
@@ -423,7 +466,7 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         </Card>
       )}
 
-      <BuddyAI financialContext={financialContext} />
+      <BuddyAI financialContext={financialContext} personalizedGreeting={personalizedGreeting} />
 
       <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 rounded-2xl">
         <CardContent className="p-4">

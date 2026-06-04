@@ -205,7 +205,7 @@ export default function LedgerPage({ side }: { side: Side }) {
                 <button
                   key={e.id}
                   onClick={() => navigate(`${back}/ledger/${id}/entry/${e.id}`)}
-                  className={`w-full flex items-center gap-2 px-3 py-3 hover:bg-muted/30 active:scale-[0.99] text-left ${(e.is_settled || monthSettled) ? 'opacity-50 line-through' : ''}`}
+                  className={`w-full flex items-center gap-2 px-3 py-3 hover:bg-muted/30 active:scale-[0.99] text-left ${(e.is_settled || monthSettled) ? 'opacity-70 line-through' : ''}`}
                 >
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground truncate">{e.person_name}</p>

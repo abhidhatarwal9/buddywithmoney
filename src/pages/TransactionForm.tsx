@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import DetailPageShell from '@/components/DetailPageShell';
 import DatePickerField from '@/components/DatePickerField';
+import { Check } from 'lucide-react';
 import { toast } from 'sonner';
 
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
@@ -27,22 +28,30 @@ export default function TransactionFormPage() {
   const inLedgers = useCustomLedgers('in');
   const outLedgers = useCustomLedgers('out');
 
-  // Bank Accounts + Vouchers entries (for "Deduct From")
+  // Date window for this month/cycle — used to scope ledger entries
+  const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const startStr = fmtD(winStart);
+  const endStr = fmtD(winEnd);
+
+  // Bank Accounts + Vouchers entries (for "Deduct From") — current month only
   const deductLedgerIds = (inLedgers.data || [])
     .filter(l => ['bank accounts', 'vouchers'].includes(l.name.toLowerCase()))
     .map(l => ({ id: l.id, name: l.name }));
-  // Credit Card Bills entries (for "To Be Paid")
+  // Credit Card Bills entries (for "To Be Paid") — current month only
   const paidLedgerIds = (outLedgers.data || [])
     .filter(l => ['credit card bills'].includes(l.name.toLowerCase()))
     .map(l => ({ id: l.id, name: l.name }));
 
   const { data: deductEntries } = useQuery({
-    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(',')],
+    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(','), startStr, endStr],
     queryFn: async () => {
       if (deductLedgerIds.length === 0) return [];
       const { data, error } = await supabase.from('ledger_entries' as any)
         .select('id, person_name, amount, custom_ledger_id')
-        .in('custom_ledger_id', deductLedgerIds.map(l => l.id));
+        .in('custom_ledger_id', deductLedgerIds.map(l => l.id))
+        .gte('date', startStr).lt('date', endStr);
       if (error) throw error;
       return data as any[];
     },
@@ -50,12 +59,13 @@ export default function TransactionFormPage() {
   });
 
   const { data: paidEntries } = useQuery({
-    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(',')],
+    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(','), startStr, endStr],
     queryFn: async () => {
       if (paidLedgerIds.length === 0) return [];
       const { data, error } = await supabase.from('ledger_entries' as any)
         .select('id, person_name, amount, custom_ledger_id')
-        .in('custom_ledger_id', paidLedgerIds.map(l => l.id));
+        .in('custom_ledger_id', paidLedgerIds.map(l => l.id))
+        .gte('date', startStr).lt('date', endStr);
       if (error) throw error;
       return data as any[];
     },
@@ -125,17 +135,30 @@ export default function TransactionFormPage() {
   const txSymbol = CURRENCIES.find(c => c.code === form.tx_currency)?.symbol || currency.symbol;
 
   return (
-    <DetailPageShell title={editing ? 'Edit Transaction' : 'Add Transaction'} closeTo="/transactions">
-      <form onSubmit={handleSubmit} className="space-y-2.5">
+    <DetailPageShell
+      title={editing ? 'Edit Transaction' : 'Add Transaction'}
+      closeTo="/transactions"
+      rightSlot={
+        <button
+          type="submit"
+          form="tx-form"
+          className="p-2 rounded-full bg-violet-500 text-white hover:bg-violet-600 active:scale-90 transition shadow-md"
+          aria-label="Save transaction"
+        >
+          <Check className="w-4 h-4" />
+        </button>
+      }
+    >
+      <form id="tx-form" onSubmit={handleSubmit} className="space-y-2">
         {/* Compact amount */}
-        <div className="rounded-2xl bg-gradient-to-br from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 p-3 border border-border/40">
+        <div className="rounded-2xl bg-gradient-to-br from-violet-500/10 via-fuchsia-500/10 to-pink-500/10 p-2 border border-border/40">
           <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl font-bold text-muted-foreground">{txSymbol}</span>
+            <span className="text-xl font-bold text-muted-foreground">{txSymbol}</span>
             <Input
               type="number" inputMode="decimal" step="0.001" min="0" required
               value={form.amount}
               onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-              className="border-0 bg-transparent text-3xl font-bold text-center h-10 p-0 focus-visible:ring-0 shadow-none"
+              className="border-0 bg-transparent text-2xl font-bold text-center h-9 p-0 focus-visible:ring-0 shadow-none"
               placeholder="0.000"
             />
             <Select value={form.tx_currency} onValueChange={v => setForm(f => ({ ...f, tx_currency: v }))}>
@@ -151,7 +174,7 @@ export default function TransactionFormPage() {
               const c = categories?.find(x => x.id === v);
               setForm(f => ({ ...f, category_id: v, category_name: c?.source || '' }));
             }}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent>
                 {categories?.map(c => <SelectItem key={c.id} value={c.id}>{c.source}</SelectItem>)}
               </SelectContent>
@@ -159,18 +182,18 @@ export default function TransactionFormPage() {
           </Field>
 
           <Field label="Date">
-            <DatePickerField value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="h-9 text-xs" />
+            <DatePickerField value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="h-8 text-xs" />
           </Field>
 
           <Field label="Payment">
             <Select value={form.payment_method} onValueChange={v => setForm(f => ({ ...f, payment_method: v }))}>
-              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>{PAYMENT_METHODS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
             </Select>
           </Field>
 
           <Field label="Notes">
-            <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-9 text-xs" placeholder="Optional" />
+            <Input value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className="h-8 text-xs" placeholder="Optional" />
           </Field>
 
           <Field label="Deduct From">
@@ -183,7 +206,7 @@ export default function TransactionFormPage() {
                 setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
               }}
             >
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Bank/Voucher" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Bank/Voucher" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">— None —</SelectItem>
                 {deductLedgerIds.map(l => {
@@ -212,7 +235,7 @@ export default function TransactionFormPage() {
                 setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
               }}
             >
-              <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Credit Card" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Credit Card" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">— None —</SelectItem>
                 {paidLedgerIds.map(l => {
@@ -232,7 +255,7 @@ export default function TransactionFormPage() {
           </Field>
         </div>
 
-        <Button type="submit" className="w-full h-11 rounded-2xl text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
+        <Button type="submit" className="w-full h-10 rounded-2xl text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
           {editing ? 'Save Changes' : 'Add Transaction'}
         </Button>
       </form>

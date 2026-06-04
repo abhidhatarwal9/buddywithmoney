@@ -16,6 +16,7 @@ export default function ScanReceiptPage() {
     <DetailPageShell title="Scan Receipt" closeTo="/transactions">
       <ReceiptScanner
         open
+        inline
         onOpenChange={(v) => { if (!v) nav('/transactions'); }}
         categories={categories || []}
         incomingRows={incomingRows || []}
