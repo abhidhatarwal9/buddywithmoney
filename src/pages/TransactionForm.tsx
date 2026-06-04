@@ -28,22 +28,30 @@ export default function TransactionFormPage() {
   const inLedgers = useCustomLedgers('in');
   const outLedgers = useCustomLedgers('out');
 
-  // Bank Accounts + Vouchers entries (for "Deduct From")
+  // Date window for this month/cycle — used to scope ledger entries
+  const winStart = useCycle && salaryDate ? cycleStart : new Date(year, month - 1, 1);
+  const winEnd = useCycle && salaryDate ? cycleEnd : new Date(month === 12 ? year + 1 : year, month === 12 ? 0 : month, 1);
+  const fmtD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const startStr = fmtD(winStart);
+  const endStr = fmtD(winEnd);
+
+  // Bank Accounts + Vouchers entries (for "Deduct From") — current month only
   const deductLedgerIds = (inLedgers.data || [])
     .filter(l => ['bank accounts', 'vouchers'].includes(l.name.toLowerCase()))
     .map(l => ({ id: l.id, name: l.name }));
-  // Credit Card Bills entries (for "To Be Paid")
+  // Credit Card Bills entries (for "To Be Paid") — current month only
   const paidLedgerIds = (outLedgers.data || [])
     .filter(l => ['credit card bills'].includes(l.name.toLowerCase()))
     .map(l => ({ id: l.id, name: l.name }));
 
   const { data: deductEntries } = useQuery({
-    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(',')],
+    queryKey: ['tx_form_deduct_entries', user?.id, deductLedgerIds.map(l => l.id).join(','), startStr, endStr],
     queryFn: async () => {
       if (deductLedgerIds.length === 0) return [];
       const { data, error } = await supabase.from('ledger_entries' as any)
         .select('id, person_name, amount, custom_ledger_id')
-        .in('custom_ledger_id', deductLedgerIds.map(l => l.id));
+        .in('custom_ledger_id', deductLedgerIds.map(l => l.id))
+        .gte('date', startStr).lt('date', endStr);
       if (error) throw error;
       return data as any[];
     },
@@ -51,12 +59,13 @@ export default function TransactionFormPage() {
   });
 
   const { data: paidEntries } = useQuery({
-    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(',')],
+    queryKey: ['tx_form_paid_entries', user?.id, paidLedgerIds.map(l => l.id).join(','), startStr, endStr],
     queryFn: async () => {
       if (paidLedgerIds.length === 0) return [];
       const { data, error } = await supabase.from('ledger_entries' as any)
         .select('id, person_name, amount, custom_ledger_id')
-        .in('custom_ledger_id', paidLedgerIds.map(l => l.id));
+        .in('custom_ledger_id', paidLedgerIds.map(l => l.id))
+        .gte('date', startStr).lt('date', endStr);
       if (error) throw error;
       return data as any[];
     },
