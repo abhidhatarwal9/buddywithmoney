@@ -152,12 +152,9 @@ export default function ReceiptScanner({ open, onOpenChange, categories, incomin
 
   const txCurrencyInfo = CURRENCIES.find(c => c.code === (form.tx_currency || currency.code)) || currency;
 
-  return (
-    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>📷 Scan Receipt</DialogTitle></DialogHeader>
-
-        {step === 'pick' && (
+  const body = (
+    <>
+      {step === 'pick' && (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Choose how to capture your receipt:</p>
             <div className="grid grid-cols-2 gap-3">
@@ -286,6 +283,17 @@ export default function ReceiptScanner({ open, onOpenChange, categories, incomin
             <Button type="submit" className="w-full">Confirm & Save</Button>
           </form>
         )}
+    </>
+  );
+
+  if (inline) {
+    return <div className="space-y-3">{body}</div>;
+  }
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogHeader><DialogTitle>📷 Scan Receipt</DialogTitle></DialogHeader>
+        {body}
       </DialogContent>
     </Dialog>
   );
