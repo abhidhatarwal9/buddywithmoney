@@ -436,7 +436,7 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         </Card>
       )}
 
-      <BuddyAI financialContext={financialContext} />
+      <BuddyAI financialContext={financialContext} personalizedGreeting={personalizedGreeting} />
 
       <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-amber-50/30 dark:to-amber-950/20 rounded-2xl">
         <CardContent className="p-4">
