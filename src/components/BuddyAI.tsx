@@ -184,6 +184,9 @@ export default function BuddyAI({ financialContext, personalizedGreeting }: Prop
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground gap-2">
               <Sparkles className="w-6 h-6" />
+              {personalizedGreeting && (
+                <p className="text-xs text-center font-semibold text-primary px-2">{personalizedGreeting}</p>
+              )}
               <p className="text-xs text-center font-medium text-foreground/80">{dailyInsight}</p>
               <p className="text-[10px] text-center">Tap a quick action — or type below.</p>
               <div className="flex flex-wrap gap-1 justify-center">
