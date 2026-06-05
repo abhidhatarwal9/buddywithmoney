@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import DatePickerField from '@/components/DatePickerField';
-import { Save, Trash2, CheckCircle2, Circle } from 'lucide-react';
+import { Save, Trash2, CheckCircle2, Circle, Plus, Minus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -138,6 +138,17 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
   const grad = side === 'in' ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
   const accent = side === 'in' ? 'text-emerald-600' : 'text-rose-600';
 
+  const adjustAmount = (delta: number) => {
+    const raw = prompt(delta > 0 ? 'Add how much?' : 'Withdraw how much?');
+    if (raw === null) return;
+    const n = Number(raw);
+    if (!isFinite(n) || n <= 0) { toast.error('Enter a positive number'); return; }
+    const current = Number(form.amount) || 0;
+    const next = Math.max(0, current + delta * n);
+    setForm(f => ({ ...f, amount: String(Number(next.toFixed(3))) }));
+    toast.success(`${delta > 0 ? 'Added' : 'Withdrew'} ${n}`);
+  };
+
   return (
     <DetailPageShell title={isNew ? `New ${recurring ? 'EMI' : 'Entry'}` : (recurring ? 'EMI Entry' : 'Entry')} closeTo={back}>
       <Card className="border-0 shadow-md rounded-3xl">
@@ -145,6 +156,17 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
           <div>
             <p className={`text-xs font-semibold uppercase tracking-wide bg-gradient-to-r ${grad} bg-clip-text text-transparent`}>{ledgerName}</p>
           </div>
+
+          {!isNew && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" onClick={() => adjustAmount(+1)} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-md active:scale-95">
+                <Plus className="w-5 h-5" /> Add Amount
+              </Button>
+              <Button type="button" onClick={() => adjustAmount(-1)} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white shadow-md active:scale-95">
+                <Minus className="w-5 h-5" /> Withdraw
+              </Button>
+            </div>
+          )}
 
           <Field label={recurring ? 'EMI name (e.g. ICICI Card EMI)' : 'Source / Person name'}>
             <Input value={form.person_name} onChange={e => setForm(f => ({ ...f, person_name: e.target.value }))} className="h-11 rounded-xl" />
@@ -158,6 +180,7 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
               <DatePickerField value={form.date} onChange={(v) => setForm(f => ({ ...f, date: v }))} className="h-11 text-sm" />
             </Field>
           </div>
+
 
           {recurring && (
             <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-3 space-y-3">
