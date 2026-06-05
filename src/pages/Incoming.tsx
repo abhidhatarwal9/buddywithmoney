@@ -9,7 +9,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Plus, ChevronRight, BookOpen, Lock } from 'lucide-react';
+import { Plus, ChevronRight, BookOpen, Lock, CheckCircle2 } from 'lucide-react';
+import { getFlag } from '@/lib/ledgerMonthFlags';
+
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
@@ -116,16 +118,20 @@ const IncomingPage = () => {
             ))}
             {customsArr.map(cl => {
               const isProtected = PROTECTED_IN.some(p => p.toLowerCase() === cl.name.toLowerCase());
+              const settled = getFlag('settled', cl.id, year, month);
               return (
                 <button key={cl.id} onClick={() => navigate(`/incoming/ledger/${cl.id}`)}
-                  className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-emerald-500/5 active:scale-[0.99] text-left items-center">
+                  className={`w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-emerald-500/5 active:scale-[0.99] text-left items-center ${settled ? 'opacity-60' : ''}`}>
                   <div className="col-span-7 min-w-0 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-emerald-500 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{cl.name}</p>
+                      <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                        {settled && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 fill-emerald-500/20" />}
+                        <span className="truncate">{cl.name}</span>
+                      </p>
                       <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                         {isProtected && <Lock className="w-2.5 h-2.5" />}
-                        {isProtected ? 'Default ledger' : 'Custom ledger'}
+                        {settled ? 'Settled for this month' : (isProtected ? 'Default ledger' : 'Custom ledger')}
                       </p>
                     </div>
                   </div>
@@ -134,6 +140,7 @@ const IncomingPage = () => {
                 </button>
               );
             })}
+
           </div>
           <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-emerald-500/10 border-t border-border/60 text-sm font-bold">
             <div className="col-span-7 text-foreground">Total Incoming</div>
