@@ -1,20 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
-import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
-import { ArrowLeft, Briefcase, Calculator, TrendingUp, PieChart as PieIcon, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
 } from 'recharts';
+
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(280, 60%, 55%)', 'hsl(0, 72%, 51%)', 'hsl(180, 60%, 50%)', 'hsl(330, 60%, 55%)', 'hsl(45, 90%, 55%)'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -196,198 +192,8 @@ export default function Portfolio() {
             </CardContent>
           </Card>
         )}
-
-        {/* Calculators */}
-        <Calculators byType={byType} />
       </div>
     </div>
   );
 }
 
-// -------------------- Calculators --------------------
-
-function Calculators({ byType }: { byType: Record<string, number> }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 pt-2">
-        <Calculator className="w-4 h-4 text-indigo-500" />
-        <h2 className="text-sm font-bold">Calculators</h2>
-      </div>
-      <SipCalc />
-      <SwpCalc />
-      <LumpsumCalc />
-      <FutureCapitalCalc byType={byType} />
-    </div>
-  );
-}
-
-function fmtINR(n: number) { return new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(n)); }
-
-function NumField({ label, value, onChange, suffix }: { label: string; value: string; onChange: (v: string) => void; suffix?: string }) {
-  return (
-    <div className="space-y-1">
-      <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">{label}</label>
-      <div className="relative">
-        <Input type="number" inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} className="h-9 text-sm pr-10" />
-        {suffix && <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{suffix}</span>}
-      </div>
-    </div>
-  );
-}
-
-function CalcCard({ title, icon, accent, children, result }: { title: string; icon: string; accent: string; children: React.ReactNode; result: { label: string; value: string; sub?: string }[] }) {
-  return (
-    <Card className="border-0 shadow-sm rounded-2xl">
-      <CardContent className="p-4 space-y-3">
-        <p className="text-sm font-bold flex items-center gap-2"><span>{icon}</span>{title}</p>
-        <div className="grid grid-cols-2 gap-2">{children}</div>
-        <div className={`rounded-xl p-3 bg-gradient-to-br ${accent} space-y-1`}>
-          {result.map(r => (
-            <div key={r.label} className="flex items-center justify-between">
-              <span className="text-[11px] text-muted-foreground">{r.label}</span>
-              <span className="text-sm font-bold text-foreground">{r.value}</span>
-            </div>
-          ))}
-          {result[0]?.sub && <p className="text-[10px] text-muted-foreground pt-1">{result[0].sub}</p>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function SipCalc() {
-  const [amt, setAmt] = useState('5000');
-  const [rate, setRate] = useState('12');
-  const [years, setYears] = useState('10');
-  const P = Number(amt) || 0;
-  const r = (Number(rate) || 0) / 100 / 12;
-  const n = (Number(years) || 0) * 12;
-  const fv = r === 0 ? P * n : P * ((Math.pow(1 + r, n) - 1) / r) * (1 + r);
-  const invested = P * n;
-  return (
-    <CalcCard title="SIP Calculator" icon="📈" accent="from-emerald-500/10 to-teal-500/10" result={[
-      { label: 'Future Value', value: fmtINR(fv) },
-      { label: 'Total Invested', value: fmtINR(invested) },
-      { label: 'Wealth Gained', value: fmtINR(fv - invested) },
-    ]}>
-      <NumField label="Monthly SIP" value={amt} onChange={setAmt} />
-      <NumField label="Return %/yr" value={rate} onChange={setRate} suffix="%" />
-      <NumField label="Years" value={years} onChange={setYears} suffix="yr" />
-    </CalcCard>
-  );
-}
-
-function SwpCalc() {
-  const [corpus, setCorpus] = useState('1000000');
-  const [withdraw, setWithdraw] = useState('10000');
-  const [rate, setRate] = useState('8');
-  const [years, setYears] = useState('10');
-  const r = (Number(rate) || 0) / 100 / 12;
-  const n = (Number(years) || 0) * 12;
-  let bal = Number(corpus) || 0;
-  const W = Number(withdraw) || 0;
-  let monthsLasted = 0;
-  for (let i = 0; i < 12 * 100; i++) {
-    bal = bal * (1 + r) - W;
-    if (bal <= 0) break;
-    monthsLasted = i + 1;
-  }
-  // Final balance at requested years
-  let finalBal = Number(corpus) || 0;
-  for (let i = 0; i < n; i++) {
-    finalBal = finalBal * (1 + r) - W;
-    if (finalBal < 0) { finalBal = 0; break; }
-  }
-  return (
-    <CalcCard title="SWP Calculator" icon="💸" accent="from-rose-500/10 to-orange-500/10" result={[
-      { label: 'Balance after ' + years + 'y', value: fmtINR(finalBal) },
-      { label: 'Total Withdrawn', value: fmtINR(W * n) },
-      { label: 'Corpus Lasts', value: monthsLasted >= 12 * 100 ? '100+ yrs' : `${Math.floor(monthsLasted / 12)}y ${monthsLasted % 12}m` },
-    ]}>
-      <NumField label="Corpus" value={corpus} onChange={setCorpus} />
-      <NumField label="Monthly W/D" value={withdraw} onChange={setWithdraw} />
-      <NumField label="Return %/yr" value={rate} onChange={setRate} suffix="%" />
-      <NumField label="Years" value={years} onChange={setYears} suffix="yr" />
-    </CalcCard>
-  );
-}
-
-function LumpsumCalc() {
-  const [amt, setAmt] = useState('100000');
-  const [rate, setRate] = useState('12');
-  const [years, setYears] = useState('10');
-  const P = Number(amt) || 0;
-  const r = (Number(rate) || 0) / 100;
-  const n = Number(years) || 0;
-  const fv = P * Math.pow(1 + r, n);
-  return (
-    <CalcCard title="Lump Sum Calculator" icon="💰" accent="from-indigo-500/10 to-violet-500/10" result={[
-      { label: 'Future Value', value: fmtINR(fv) },
-      { label: 'Invested', value: fmtINR(P) },
-      { label: 'Wealth Gained', value: fmtINR(fv - P) },
-    ]}>
-      <NumField label="Amount" value={amt} onChange={setAmt} />
-      <NumField label="Return %/yr" value={rate} onChange={setRate} suffix="%" />
-      <NumField label="Years" value={years} onChange={setYears} suffix="yr" />
-    </CalcCard>
-  );
-}
-
-function FutureCapitalCalc({ byType }: { byType: Record<string, number> }) {
-  const { user } = useAuth();
-  // Monthly investments computed from current month's savings entries
-  const monthlyInvestQ = useQuery({
-    queryKey: ['portfolio_monthly_invest', user?.id],
-    queryFn: async () => {
-      const now = new Date();
-      const { data } = await supabase.from('savings').select('amount_invested, type, month, year')
-        .neq('type', 'Emergency Fund')
-        .eq('month', now.getMonth() + 1).eq('year', now.getFullYear());
-      return (data || []).reduce((s, r) => s + Number(r.amount_invested), 0);
-    },
-    enabled: !!user,
-  });
-  const currentCorpus = Object.values(byType).reduce((s, v) => s + v, 0);
-  const [monthly, setMonthly] = useState('');
-  const monthlyVal = Number(monthly) || (monthlyInvestQ.data || 0);
-  const [rate, setRate] = useState('12');
-  const [targetMonth, setTargetMonth] = useState(String(new Date().getMonth() + 1));
-  const [targetYear, setTargetYear] = useState(String(new Date().getFullYear() + 10));
-
-  const now = new Date();
-  const target = new Date(Number(targetYear), Number(targetMonth) - 1, 1);
-  const monthsAhead = Math.max(0, (target.getFullYear() - now.getFullYear()) * 12 + (target.getMonth() - now.getMonth()));
-  const r = (Number(rate) || 0) / 100 / 12;
-
-  const fvCorpus = currentCorpus * Math.pow(1 + r, monthsAhead);
-  const fvSip = r === 0 ? monthlyVal * monthsAhead : monthlyVal * ((Math.pow(1 + r, monthsAhead) - 1) / r) * (1 + r);
-  const total = fvCorpus + fvSip;
-  const invested = currentCorpus + monthlyVal * monthsAhead;
-
-  return (
-    <Card className="border-0 shadow-sm rounded-2xl">
-      <CardContent className="p-4 space-y-3">
-        <p className="text-sm font-bold flex items-center gap-2"><span>🔮</span>Future Capital Calculator</p>
-        <p className="text-[11px] text-muted-foreground">Projects today's corpus ({fmtINR(currentCorpus)}) + monthly investments forward.</p>
-        <div className="grid grid-cols-2 gap-2">
-          <NumField label="Monthly Invest" value={monthly} onChange={setMonthly} suffix={monthlyInvestQ.data ? `auto ${fmtINR(monthlyInvestQ.data || 0)}` : ''} />
-          <NumField label="Expected %/yr" value={rate} onChange={setRate} suffix="%" />
-          <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Target Month</label>
-            <Select value={targetMonth} onValueChange={setTargetMonth}>
-              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-              <SelectContent>{MONTHS.map((m, i) => <SelectItem key={m} value={String(i + 1)}>{m}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <NumField label="Target Year" value={targetYear} onChange={setTargetYear} />
-        </div>
-        <div className="rounded-xl p-3 bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 space-y-1">
-          <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Projected Wealth</span><span className="text-base font-extrabold text-fuchsia-600">{fmtINR(total)}</span></div>
-          <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Total Invested</span><span className="text-sm font-bold">{fmtINR(invested)}</span></div>
-          <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Wealth Gained</span><span className="text-sm font-bold text-emerald-600">{fmtINR(total - invested)}</span></div>
-          <p className="text-[10px] text-muted-foreground pt-1">{monthsAhead} months from now</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
