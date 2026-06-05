@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOutgoing } from '@/hooks/useBudgetData';
 import { useCustomLedgers, PROTECTED_OUT, isEmiLedger } from '@/hooks/useCustomLedgers';
@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Plus, ChevronRight, BookOpen, Lock, CreditCard } from 'lucide-react';
+import { Plus, ChevronRight, BookOpen, Lock, CreditCard, CheckCircle2 } from 'lucide-react';
 import EntryDetailDialog, { type EntryDetailValue } from '@/components/EntryDetailDialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { getFlag } from '@/lib/ledgerMonthFlags';
+
 
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -143,16 +145,20 @@ const OutgoingPage = () => {
             ))}
             {nonEmiLedgers.map(cl => {
               const isProtected = PROTECTED_OUT.some(p => p.toLowerCase() === cl.name.toLowerCase());
+              const settled = getFlag('settled', cl.id, year, month);
               return (
                 <button key={cl.id} onClick={() => navigate(`/outgoing/ledger/${cl.id}`)}
-                  className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-rose-500/5 active:scale-[0.99] text-left items-center">
+                  className={`w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-rose-500/5 active:scale-[0.99] text-left items-center ${settled ? 'opacity-60' : ''}`}>
                   <div className="col-span-7 min-w-0 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-rose-500 shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground truncate">{cl.name}</p>
+                      <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                        {settled && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 fill-emerald-500/20" />}
+                        <span className="truncate">{cl.name}</span>
+                      </p>
                       <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                         {isProtected && <Lock className="w-2.5 h-2.5" />}
-                        {isProtected ? 'Default ledger' : 'Custom ledger'}
+                        {settled ? 'Settled for this month' : (isProtected ? 'Default ledger' : 'Custom ledger')}
                       </p>
                     </div>
                   </div>
@@ -161,20 +167,27 @@ const OutgoingPage = () => {
                 </button>
               );
             })}
-            {emiLedger && (
+            {emiLedger && (() => {
+              const settled = getFlag('settled', emiLedger.id, year, month);
+              return (
               <button onClick={() => navigate(`/outgoing/ledger/${emiLedger.id}`)}
-                className="w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-amber-500/5 active:scale-[0.99] text-left items-center bg-amber-500/5">
+                className={`w-full grid grid-cols-12 gap-2 px-3 py-3 hover:bg-amber-500/5 active:scale-[0.99] text-left items-center bg-amber-500/5 ${settled ? 'opacity-60' : ''}`}>
                 <div className="col-span-7 min-w-0 flex items-center gap-2">
                   <CreditCard className="w-4 h-4 text-amber-600 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground truncate">EMIs</p>
-                    <p className="text-[10px] text-muted-foreground">Recurring · synced across months</p>
+                    <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                      {settled && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 fill-emerald-500/20" />}
+                      <span className="truncate">EMIs</span>
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">{settled ? 'Settled for this month' : 'Recurring · synced across months'}</p>
                   </div>
                 </div>
                 <div className="col-span-4 text-right text-sm font-semibold text-amber-700">{formatAmount(emiTotal.data || 0)}</div>
                 <div className="col-span-1 flex justify-end"><ChevronRight className="w-4 h-4 text-muted-foreground" /></div>
               </button>
-            )}
+              );
+            })()}
+
           </div>
           <div className="grid grid-cols-12 gap-2 px-3 py-3 bg-rose-500/10 border-t border-border/60 text-sm font-bold">
             <div className="col-span-7 text-foreground">Total Outgoing {includeEmi && emiLedger ? '(incl. EMIs)' : ''}</div>

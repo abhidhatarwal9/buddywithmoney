@@ -2,9 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, ChevronRight, TrendingUp } from 'lucide-react';
+import { Briefcase, ChevronRight, TrendingUp, Calculator } from 'lucide-react';
 import EmergencyFundCard from '@/components/EmergencyFundCard';
 import ThisMonthSavedCard from '@/components/ThisMonthSavedCard';
 
@@ -47,21 +46,34 @@ export default function SavingsPage() {
         <div className="mt-4 flex items-end justify-between">
           <div>
             <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">{formatAmount(allTimeTotal)}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">Tap to view charts, tables & calculators</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Tap to view charts & breakdowns</p>
           </div>
           <TrendingUp className="w-6 h-6 text-fuchsia-500" />
+        </div>
+      </button>
+
+      {/* Calculators big card */}
+      <button
+        onClick={() => nav('/calculators')}
+        className="w-full text-left rounded-3xl border-0 shadow-lg p-5 bg-gradient-to-br from-amber-500/15 via-orange-500/15 to-rose-500/15 dark:from-amber-900/30 dark:to-rose-900/30 active:scale-[0.98] transition"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-rose-500 flex items-center justify-center shadow-md">
+              <Calculator className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Calculators</p>
+              <p className="text-xs text-muted-foreground">SIP · SWP · Lump Sum · Future · Tax · Loan</p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
         </div>
       </button>
 
       <ThisMonthSavedCard month={month} year={year} />
 
       <EmergencyFundCard month={month} year={year} />
-
-      <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-500/5 rounded-2xl overflow-hidden">
-        <CardContent className="p-4 text-center">
-          <p className="text-sm text-muted-foreground">Past months, breakdowns and calculators moved to your Portfolio →</p>
-        </CardContent>
-      </Card>
     </div>
   );
 }
