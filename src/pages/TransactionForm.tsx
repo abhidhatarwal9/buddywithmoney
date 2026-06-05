@@ -197,62 +197,69 @@ export default function TransactionFormPage() {
           </Field>
 
           <Field label="Deduct From">
-            <Select
-              value={form.deduct_from_id || 'none'}
-              onValueChange={v => {
-                if (v === 'none') return setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' }));
-                const r = deductEntries?.find(x => x.id === v);
-                const lname = ledgerName(r?.custom_ledger_id, deductLedgerIds);
-                setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
-              }}
-            >
-              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Bank/Voucher" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">— None —</SelectItem>
-                {deductLedgerIds.map(l => {
-                  const entries = (deductEntries || []).filter(e => e.custom_ledger_id === l.id);
-                  if (entries.length === 0) return null;
-                  return (
-                    <div key={l.id}>
-                      <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
-                      {entries.map(e => (
-                        <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
-                      ))}
-                    </div>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-1">
+              <Select
+                value={form.deduct_from_id || undefined}
+                onValueChange={v => {
+                  const r = deductEntries?.find(x => x.id === v);
+                  const lname = ledgerName(r?.custom_ledger_id, deductLedgerIds);
+                  setForm(f => ({ ...f, deduct_from_id: v, deduct_from_name: r ? `${lname}: ${r.person_name}` : '' }));
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectContent>
+                  {deductLedgerIds.map(l => {
+                    const entries = (deductEntries || []).filter(e => e.custom_ledger_id === l.id);
+                    if (entries.length === 0) return null;
+                    return (
+                      <div key={l.id}>
+                        <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                        {entries.map(e => (
+                          <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              {form.deduct_from_id && (
+                <button type="button" onClick={() => setForm(f => ({ ...f, deduct_from_id: '', deduct_from_name: '' }))} className="text-[10px] text-muted-foreground hover:text-foreground px-1.5">×</button>
+              )}
+            </div>
           </Field>
 
           <Field label="To Be Paid">
-            <Select
-              value={form.to_be_paid_id || 'none'}
-              onValueChange={v => {
-                if (v === 'none') return setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' }));
-                const r = paidEntries?.find(x => x.id === v);
-                const lname = ledgerName(r?.custom_ledger_id, paidLedgerIds);
-                setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
-              }}
-            >
-              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Credit Card" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">— None —</SelectItem>
-                {paidLedgerIds.map(l => {
-                  const entries = (paidEntries || []).filter(e => e.custom_ledger_id === l.id);
-                  if (entries.length === 0) return null;
-                  return (
-                    <div key={l.id}>
-                      <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
-                      {entries.map(e => (
-                        <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
-                      ))}
-                    </div>
-                  );
-                })}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-1">
+              <Select
+                value={form.to_be_paid_id || undefined}
+                onValueChange={v => {
+                  const r = paidEntries?.find(x => x.id === v);
+                  const lname = ledgerName(r?.custom_ledger_id, paidLedgerIds);
+                  setForm(f => ({ ...f, to_be_paid_id: v, to_be_paid_name: r ? `${lname}: ${r.person_name}` : '' }));
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectContent>
+                  {paidLedgerIds.map(l => {
+                    const entries = (paidEntries || []).filter(e => e.custom_ledger_id === l.id);
+                    if (entries.length === 0) return null;
+                    return (
+                      <div key={l.id}>
+                        <div className="px-2 py-1 text-[10px] font-bold uppercase text-muted-foreground">{l.name}</div>
+                        {entries.map(e => (
+                          <SelectItem key={e.id} value={e.id}>{e.person_name} ({Number(e.amount).toFixed(2)})</SelectItem>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+              {form.to_be_paid_id && (
+                <button type="button" onClick={() => setForm(f => ({ ...f, to_be_paid_id: '', to_be_paid_name: '' }))} className="text-[10px] text-muted-foreground hover:text-foreground px-1.5">×</button>
+              )}
+            </div>
           </Field>
+
         </div>
 
         <Button type="submit" className="w-full h-10 rounded-2xl text-sm font-semibold bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 active:scale-95 transition">
