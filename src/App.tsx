@@ -33,6 +33,8 @@ import Investments from "@/pages/Investments";
 import Portfolio from "@/pages/Portfolio";
 import Calculators from "@/pages/Calculators";
 import Splits from "@/pages/Splits";
+import TripPage from "@/pages/TripPage";
+import Friends from "@/pages/Friends";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
 import NotFound from "./pages/NotFound.tsx";
@@ -85,6 +87,8 @@ const App = () => (
                 <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
                 <Route path="/calculators" element={<ProtectedRoute><Calculators /></ProtectedRoute>} />
                 <Route path="/splits" element={<ProtectedRoute><Splits /></ProtectedRoute>} />
+                <Route path="/splits/trip/:id" element={<ProtectedRoute><TripPage /></ProtectedRoute>} />
+                <Route path="/friends" element={<ProtectedRoute><Friends /></ProtectedRoute>} />
 
                 <Route path="/investments" element={<ProtectedRoute><Investments /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
