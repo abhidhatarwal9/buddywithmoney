@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAllSavings } from '@/hooks/useSavings';
-import { ArrowLeft, Calculator } from 'lucide-react';
+import { ArrowLeft, Calculator, Plus, Trash2 } from 'lucide-react';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -32,7 +33,6 @@ function CalcCard({ title, icon, accent, children, result, ready }: { title: str
         <p className="text-sm font-bold flex items-center gap-2"><span>{icon}</span>{title}</p>
         <div className="grid grid-cols-2 gap-2">{children}</div>
         <div className={`rounded-xl p-3 bg-gradient-to-br ${accent} space-y-1`}>
-          {!ready && <p className="text-[11px] text-muted-foreground text-center py-2">Enter values to see results</p>}
           {ready && result.map(r => (
             <div key={r.label} className="flex items-center justify-between">
               <span className="text-[11px] text-muted-foreground">{r.label}</span>
@@ -157,7 +157,6 @@ function FutureCapitalCalc() {
     <Card className="border-0 shadow-sm rounded-2xl">
       <CardContent className="p-4 space-y-3">
         <p className="text-sm font-bold flex items-center gap-2"><span>🔮</span>Future Capital Calculator</p>
-        <p className="text-[11px] text-muted-foreground">Your current portfolio corpus is <span className="font-semibold">{fmtINR(currentCorpus)}</span>. You can use it below or enter your own.</p>
         <div className="grid grid-cols-2 gap-2">
           <NumField label="Current Corpus" value={corpus} onChange={setCorpus} placeholder={String(Math.round(currentCorpus) || '0')} />
           <NumField label="Monthly Invest" value={monthly} onChange={setMonthly} placeholder="e.g. 10000" />
@@ -172,12 +171,10 @@ function FutureCapitalCalc() {
           <NumField label="Target Year" value={targetYear} onChange={setTargetYear} placeholder={String(now.getFullYear() + 10)} />
         </div>
         <div className="rounded-xl p-3 bg-gradient-to-br from-violet-500/10 to-fuchsia-500/10 space-y-1">
-          {!ready && <p className="text-[11px] text-muted-foreground text-center py-2">Enter values to see results</p>}
           {ready && <>
             <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Projected Wealth</span><span className="text-base font-extrabold text-fuchsia-600">{fmtINR(total)}</span></div>
             <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Total Invested</span><span className="text-sm font-bold">{fmtINR(invested)}</span></div>
             <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Wealth Gained</span><span className="text-sm font-bold text-emerald-600">{fmtINR(total - invested)}</span></div>
-            <p className="text-[10px] text-muted-foreground pt-1">{monthsAhead} months from now</p>
           </>}
         </div>
       </CardContent>
