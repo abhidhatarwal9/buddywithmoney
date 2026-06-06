@@ -182,119 +182,198 @@ function FutureCapitalCalc() {
   );
 }
 
-// ---- India Tax Calculator (FY 2025-26 / AY 2026-27) ----
-// Old regime slabs (resident individual <60):
-//   0–2.5L: 0%, 2.5–5L: 5%, 5–10L: 20%, >10L: 30%. Rebate u/s 87A up to ₹12,500 if taxable ≤ 5L.
-// New regime slabs (Budget 2025, FY 2025-26):
-//   0–4L: 0%, 4–8L: 5%, 8–12L: 10%, 12–16L: 15%, 16–20L: 20%, 20–24L: 25%, >24L: 30%.
-//   Rebate u/s 87A makes tax zero if taxable income ≤ 12L. Standard deduction ₹75,000 (salaried).
-// Cess: 4% Health & Education on tax.
-function computeOldTax(taxable: number) {
-  let t = 0;
-  const slabs = [[250000, 0], [250000, 0.05], [500000, 0.2], [Infinity, 0.3]] as const;
+// ---- India Tax Calculator (FY 2025-26) ----
+type Slab = { upto: number; rate: number };
+const NEW_SLABS: Slab[] = [
+  { upto: 400000, rate: 0 },
+  { upto: 800000, rate: 0.05 },
+  { upto: 1200000, rate: 0.10 },
+  { upto: 1600000, rate: 0.15 },
+  { upto: 2000000, rate: 0.20 },
+  { upto: 2400000, rate: 0.25 },
+  { upto: Infinity, rate: 0.30 },
+];
+function oldSlabs(age: 'lt60'|'60-79'|'80+'): Slab[] {
+  const base = age === '80+' ? 500000 : age === '60-79' ? 300000 : 250000;
+  return [
+    { upto: base, rate: 0 },
+    { upto: 500000, rate: 0.05 },
+    { upto: 1000000, rate: 0.20 },
+    { upto: Infinity, rate: 0.30 },
+  ];
+}
+function computeSlab(taxable: number, slabs: Slab[]) {
+  const rows: { from: number; to: number; rate: number; tax: number }[] = [];
+  let prev = 0;
   let rem = Math.max(0, taxable);
-  for (const [width, rate] of slabs) {
+  let total = 0;
+  for (const s of slabs) {
+    const width = s.upto - prev;
     const part = Math.min(rem, width);
-    t += part * rate;
+    const tax = part * s.rate;
+    rows.push({ from: prev, to: s.upto, rate: s.rate, tax });
+    total += tax;
     rem -= part;
+    prev = s.upto;
     if (rem <= 0) break;
   }
-  if (taxable <= 500000) t = Math.max(0, t - 12500); // 87A
-  return t;
+  return { rows, total };
 }
-function computeNewTax(taxable: number) {
-  let t = 0;
-  const slabs = [[400000, 0], [400000, 0.05], [400000, 0.10], [400000, 0.15], [400000, 0.20], [400000, 0.25], [Infinity, 0.30]] as const;
-  let rem = Math.max(0, taxable);
-  for (const [width, rate] of slabs) {
-    const part = Math.min(rem, width);
-    t += part * rate;
-    rem -= part;
-    if (rem <= 0) break;
-  }
-  if (taxable <= 1200000) t = 0; // 87A new regime
-  return t;
+function surcharge(tax: number, taxable: number, regime: 'new'|'old') {
+  let rate = 0;
+  if (taxable > 50000000) rate = regime === 'new' ? 0.25 : 0.37;
+  else if (taxable > 20000000) rate = 0.25;
+  else if (taxable > 10000000) rate = 0.15;
+  else if (taxable > 5000000) rate = 0.10;
+  return tax * rate;
 }
+
+type IncomeRow = { id: string; label: string; amount: string };
 
 function TaxCalc() {
   const [regime, setRegime] = useState<'new' | 'old'>('new');
-  const [gross, setGross] = useState('');
   const [salaried, setSalaried] = useState<'yes' | 'no'>('yes');
+  const [age, setAge] = useState<'lt60'|'60-79'|'80+'>('lt60');
+  const [incomes, setIncomes] = useState<IncomeRow[]>([{ id: crypto.randomUUID(), label: 'Salary', amount: '' }]);
   const [ded80c, setDed80c] = useState('');
   const [ded80d, setDed80d] = useState('');
   const [hra, setHra] = useState('');
+  const [homeLoan, setHomeLoan] = useState('');
+  const [nps, setNps] = useState('');
   const [otherDed, setOtherDed] = useState('');
 
-  const G = Number(gross) || 0;
+  const addIncome = () => setIncomes(p => [...p, { id: crypto.randomUUID(), label: '', amount: '' }]);
+  const updIncome = (id: string, patch: Partial<IncomeRow>) => setIncomes(p => p.map(r => r.id === id ? { ...r, ...patch } : r));
+  const delIncome = (id: string) => setIncomes(p => p.filter(r => r.id !== id));
+
+  const G = incomes.reduce((s, r) => s + (Number(r.amount) || 0), 0);
   const ready = G > 0;
 
-  let taxable = 0;
   let std = 0;
+  let chapterVI = 0;
   if (regime === 'new') {
     std = salaried === 'yes' ? 75000 : 0;
-    taxable = Math.max(0, G - std);
   } else {
     std = salaried === 'yes' ? 50000 : 0;
-    const totalDed = std + (Number(ded80c) || 0) + (Number(ded80d) || 0) + (Number(hra) || 0) + (Number(otherDed) || 0);
-    taxable = Math.max(0, G - totalDed);
+    chapterVI = Math.min(150000, Number(ded80c) || 0)
+      + (Number(ded80d) || 0)
+      + (Number(hra) || 0)
+      + (Number(homeLoan) || 0)
+      + Math.min(50000, Number(nps) || 0)
+      + (Number(otherDed) || 0);
   }
-  const baseTax = regime === 'new' ? computeNewTax(taxable) : computeOldTax(taxable);
-  const cess = baseTax * 0.04;
-  const totalTax = baseTax + cess;
+  const taxable = Math.max(0, G - std - chapterVI);
+  const slabs = regime === 'new' ? NEW_SLABS : oldSlabs(age);
+  const { rows, total: slabTax } = computeSlab(taxable, slabs);
+  // Rebate u/s 87A
+  let rebate = 0;
+  if (regime === 'new' && taxable <= 1200000) rebate = slabTax;
+  if (regime === 'old' && taxable <= 500000) rebate = Math.min(12500, slabTax);
+  const afterRebate = Math.max(0, slabTax - rebate);
+  const sur = surcharge(afterRebate, taxable, regime);
+  const cess = (afterRebate + sur) * 0.04;
+  const totalTax = afterRebate + sur + cess;
   const inHand = G - totalTax;
-  const effective = G > 0 ? (totalTax / G) * 100 : 0;
 
   return (
     <Card className="border-0 shadow-sm rounded-2xl">
       <CardContent className="p-4 space-y-3">
         <p className="text-sm font-bold flex items-center gap-2"><span>🇮🇳</span>Income Tax Calculator (FY 2025-26)</p>
-        <div className="grid grid-cols-2 gap-2">
+
+        <div className="grid grid-cols-3 gap-2">
           <div className="space-y-1">
             <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Regime</label>
             <Select value={regime} onValueChange={(v: 'new' | 'old') => setRegime(v)}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="new">New Regime (default)</SelectItem>
-                <SelectItem value="old">Old Regime</SelectItem>
+                <SelectItem value="new">New</SelectItem>
+                <SelectItem value="old">Old</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Salaried?</label>
+            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Salaried</label>
             <Select value={salaried} onValueChange={(v: 'yes' | 'no') => setSalaried(v)}>
               <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="yes">Yes (Standard Ded.)</SelectItem>
+                <SelectItem value="yes">Yes</SelectItem>
                 <SelectItem value="no">No</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <NumField label="Gross Annual Income" value={gross} onChange={setGross} placeholder="e.g. 1200000" />
-          {regime === 'old' && <NumField label="80C (max 1.5L)" value={ded80c} onChange={setDed80c} placeholder="150000" />}
-          {regime === 'old' && <NumField label="80D (Health)" value={ded80d} onChange={setDed80d} placeholder="25000" />}
-          {regime === 'old' && <NumField label="HRA exempt" value={hra} onChange={setHra} placeholder="0" />}
-          {regime === 'old' && <NumField label="Other Deductions" value={otherDed} onChange={setOtherDed} placeholder="0" />}
+          <div className="space-y-1">
+            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Age</label>
+            <Select value={age} onValueChange={(v: any) => setAge(v)}>
+              <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="lt60">&lt; 60</SelectItem>
+                <SelectItem value="60-79">60–79</SelectItem>
+                <SelectItem value="80+">80+</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="rounded-xl p-3 bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 space-y-1">
-          {!ready && <p className="text-[11px] text-muted-foreground text-center py-2">Enter gross income to see tax</p>}
-          {ready && <>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Standard Deduction</span><span className="text-sm font-semibold">{fmtINR(std)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Taxable Income</span><span className="text-sm font-semibold">{fmtINR(taxable)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Income Tax</span><span className="text-sm font-semibold">{fmtINR(baseTax)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Health & Edu Cess (4%)</span><span className="text-sm font-semibold">{fmtINR(cess)}</span></div>
-            <div className="flex items-center justify-between pt-1 border-t border-border/40"><span className="text-[11px] font-semibold">Total Tax Payable</span><span className="text-base font-extrabold text-rose-600">{fmtINR(totalTax)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">In-Hand (Annual)</span><span className="text-sm font-bold text-emerald-600">{fmtINR(inHand)}</span></div>
-            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Effective Rate</span><span className="text-sm font-semibold">{effective.toFixed(2)}%</span></div>
-          </>}
+
+        {/* Income ledger */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="text-[10px] uppercase tracking-wide text-muted-foreground font-semibold">Income Sources</label>
+            <Button type="button" size="sm" variant="outline" onClick={addIncome} className="h-7 rounded-lg text-[11px] gap-1"><Plus className="w-3 h-3" /> Add</Button>
+          </div>
+          {incomes.map(r => (
+            <div key={r.id} className="flex items-center gap-1.5">
+              <Input value={r.label} onChange={e => updIncome(r.id, { label: e.target.value })} className="h-9 text-xs flex-1" placeholder="Label" />
+              <Input type="number" inputMode="decimal" value={r.amount} onChange={e => updIncome(r.id, { amount: e.target.value })} className="h-9 text-xs w-28" placeholder="Amount" />
+              {incomes.length > 1 && <button type="button" onClick={() => delIncome(r.id)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-3.5 h-3.5" /></button>}
+            </div>
+          ))}
+          <div className="flex items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5">
+            <span className="text-[11px] font-semibold">Gross Total</span>
+            <span className="text-sm font-bold">{fmtINR(G)}</span>
+          </div>
         </div>
-        <p className="text-[10px] text-muted-foreground leading-relaxed">
-          New regime: 0-4L 0% · 4-8L 5% · 8-12L 10% · 12-16L 15% · 16-20L 20% · 20-24L 25% · &gt;24L 30%. Rebate u/s 87A makes tax zero up to ₹12L taxable.{' '}
-          Old regime: 0-2.5L 0% · 2.5-5L 5% · 5-10L 20% · &gt;10L 30%. Rebate up to ₹12,500 if taxable ≤ ₹5L.
-        </p>
+
+        {regime === 'old' && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumField label="80C" value={ded80c} onChange={setDed80c} placeholder="150000" />
+            <NumField label="80D" value={ded80d} onChange={setDed80d} placeholder="25000" />
+            <NumField label="HRA exempt" value={hra} onChange={setHra} placeholder="0" />
+            <NumField label="Home Loan Int." value={homeLoan} onChange={setHomeLoan} placeholder="200000" />
+            <NumField label="NPS 80CCD(1B)" value={nps} onChange={setNps} placeholder="50000" />
+            <NumField label="Other" value={otherDed} onChange={setOtherDed} placeholder="0" />
+          </div>
+        )}
+
+        {ready && (
+          <div className="rounded-xl p-3 bg-gradient-to-br from-emerald-500/10 to-cyan-500/10 space-y-1">
+            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Gross Income</span><span className="text-sm font-semibold">{fmtINR(G)}</span></div>
+            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Standard Deduction</span><span className="text-sm font-semibold">−{fmtINR(std)}</span></div>
+            {regime === 'old' && <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Chapter VI-A</span><span className="text-sm font-semibold">−{fmtINR(chapterVI)}</span></div>}
+            <div className="flex items-center justify-between pt-1 border-t border-border/40"><span className="text-[11px] font-semibold">Taxable Income</span><span className="text-sm font-bold">{fmtINR(taxable)}</span></div>
+
+            <div className="pt-2 space-y-0.5">
+              <p className="text-[10px] uppercase font-bold text-muted-foreground">Slab Breakdown</p>
+              {rows.filter(r => r.tax > 0 || (r.from < taxable && r.rate === 0)).map((r, i) => (
+                <div key={i} className="flex items-center justify-between text-[11px]">
+                  <span className="text-muted-foreground">{fmtINR(r.from)}–{r.to === Infinity ? '∞' : fmtINR(r.to)}</span>
+                  <span>{fmtINR(r.tax)}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-border/40"><span className="text-[11px] text-muted-foreground">Tax on Slabs</span><span className="text-sm font-semibold">{fmtINR(slabTax)}</span></div>
+            {rebate > 0 && <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Rebate 87A</span><span className="text-sm font-semibold text-emerald-600">−{fmtINR(rebate)}</span></div>}
+            {sur > 0 && <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Surcharge</span><span className="text-sm font-semibold">{fmtINR(sur)}</span></div>}
+            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">Cess 4%</span><span className="text-sm font-semibold">{fmtINR(cess)}</span></div>
+            <div className="flex items-center justify-between pt-1 border-t border-border/40"><span className="text-[11px] font-semibold">Total Tax</span><span className="text-base font-extrabold text-rose-600">{fmtINR(totalTax)}</span></div>
+            <div className="flex items-center justify-between"><span className="text-[11px] text-muted-foreground">In-Hand</span><span className="text-sm font-bold text-emerald-600">{fmtINR(inHand)}</span></div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
 }
+
 
 function LoanEmiCalc() {
   const [principal, setPrincipal] = useState('');
