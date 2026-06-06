@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import DatePickerField from '@/components/DatePickerField';
 import { Save, Trash2, CheckCircle2, Circle, Plus, Minus } from 'lucide-react';
 import { toast } from 'sonner';
+import AmountDialog from '@/components/AmountDialog';
 
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -138,11 +139,9 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
   const grad = side === 'in' ? 'from-emerald-500 to-teal-400' : 'from-rose-500 to-orange-400';
   const accent = side === 'in' ? 'text-emerald-600' : 'text-rose-600';
 
-  const adjustAmount = (delta: number) => {
-    const raw = prompt(delta > 0 ? 'Add how much?' : 'Withdraw how much?');
-    if (raw === null) return;
-    const n = Number(raw);
-    if (!isFinite(n) || n <= 0) { toast.error('Enter a positive number'); return; }
+  const [amtDialog, setAmtDialog] = useState<null | 'add' | 'withdraw'>(null);
+  const applyAdjust = (n: number) => {
+    const delta = amtDialog === 'add' ? +1 : -1;
     const current = Number(form.amount) || 0;
     const next = Math.max(0, current + delta * n);
     setForm(f => ({ ...f, amount: String(Number(next.toFixed(3))) }));
@@ -159,10 +158,10 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
 
           {!isNew && (
             <div className="grid grid-cols-2 gap-2">
-              <Button type="button" onClick={() => adjustAmount(+1)} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-md active:scale-95">
+              <Button type="button" onClick={() => setAmtDialog('add')} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-md active:scale-95">
                 <Plus className="w-5 h-5" /> Add Amount
               </Button>
-              <Button type="button" onClick={() => adjustAmount(-1)} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white shadow-md active:scale-95">
+              <Button type="button" onClick={() => setAmtDialog('withdraw')} className="h-14 rounded-2xl gap-2 bg-gradient-to-br from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white shadow-md active:scale-95">
                 <Minus className="w-5 h-5" /> Withdraw
               </Button>
             </div>
@@ -225,6 +224,13 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
           </div>
         </CardContent>
       </Card>
+      <AmountDialog
+        open={amtDialog !== null}
+        onOpenChange={(o) => !o && setAmtDialog(null)}
+        title={amtDialog === 'add' ? 'Add Amount' : 'Withdraw Amount'}
+        symbol={currency.symbol}
+        onSubmit={applyAdjust}
+      />
     </DetailPageShell>
   );
 }
