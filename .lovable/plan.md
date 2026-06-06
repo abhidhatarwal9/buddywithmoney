@@ -1,106 +1,60 @@
-# Big Refactor Plan
+# Plan — 8 requested improvements
 
-This is a large multi-area request. I'll group it into tracks so you can see exactly what changes.
+A large batch — grouping by area. Backend changes are flagged; the rest is frontend-only.
 
-## 1. Auth & Profile
+## 1. Strip explanatory copy (frontend)
+Remove all helper/explanation lines across the app:
+- Tax calculator: drop "taxable income %", regime explainers, slab descriptions.
+- Splits: remove "kept separate from your dashboard".
+- Audit Splits, Calculators, Portfolio, LedgerEntryPage, TransactionForm for similar muted "helper text" lines and delete them.
 
-- **Apple sign-in fix**: re-run social auth configuration to enable both Google and Apple via Lovable Cloud managed OAuth. Keep existing buttons; ensure provider is enabled server-side.
-- **Forgot password on Sign In page**: add "Forgot password?" link → opens `/auth/forgot` page (no popup). Sends OTP via `supabase.auth.resetPasswordForEmail` with redirect to `/auth/reset`.
-- **Reset password in Profile**: new "Reset Password" button → navigates to `/profile/reset-password` page where user enters OTP from email + new password. Uses `verifyOtp({type:'recovery'})` then `updateUser({password})`.
-- **Delete account (Profile, last section)**: red "Delete Account" button → confirmation page. Calls a new edge function `delete-account` (service-role) that deletes rows in all user tables + `auth.admin.deleteUser`. Frees the email for re-signup.
-- **Date of Birth field**: replace native date input with shadcn Popover + Calendar so width matches other fields on 402px viewport.
+## 2. Friends page (backend + frontend)
+New menu item **Friends** (after Profile). New tables:
 
-## 2. Replace ALL popups with full pages (back + close on top)
+```text
+friendships(id, requester_id, addressee_id, status[pending|accepted|blocked], created_at, updated_at)
+shared_badges(id, from_user_id, to_user_id, badge_code, created_at)
+```
 
-New shared layout `<DetailPageShell title back close>`. Routes added:
+`profiles.username` already exists → use it as the searchable handle (case-insensitive).
 
-- `/transactions/add` and `/transactions/:id` (replace TransactionDetailDialog + add dialog)
-- `/budget/add`, `/budget/:id` (replace budget dialogs)
-- `/savings/add`, `/savings/:id`
-- `/ledger/:side/:id/entry/add`, `/ledger/:side/:id/entry/:entryId`
-- `/menu` (full page for the hamburger menu options)
+Frontend `src/pages/Friends.tsx`:
+- Search input → query profiles by username/display_name (excluding self & existing friends).
+- "Add" sends a friend request (status=pending).
+- Tabs: **Friends**, **Requests** (incoming accept/decline), **Sent**.
+- Each friend row → open friend detail sheet with: shared badges, "Share a badge" picker, quick action "Add to Split".
 
-Every existing `<Dialog>` for add/edit/detail in Transactions, Budget, Savings, Incoming, Outgoing, Ledger, Menu is replaced by `navigate(...)`.
+## 3. Trips inside Splits (frontend, localStorage)
+On `/splits` add **+ New Trip** button → modal:
+- Trip name, list of participants (free-text + pick from Friends).
+- Inside trip page (`/splits/trip/:id`):
+  - Add expense (payer, amount, split-mode: equal / custom shares, note, date).
+  - Auto-compute who owes whom (greedy settlement).
+  - Ledger-style entry list.
+  - **Export PDF** button (jsPDF + autotable) — header, participants, expenses table, net settlements.
 
-## 3. Add Transaction page (new)
+## 4. Add-amount popup for ledger entries
+Replace the current `prompt()` in `LedgerEntryPage` "Add Amount" / "Withdraw" with a small Dialog: single numeric field, +/- sign auto-handled, Save / Cancel. Clean minimal styling.
 
-Fields stacked, mobile-safe (`max-w-md`, `px-4`, no overflow):
-- Category (from current month budget categories)
-- Date (Popover + Calendar — proportional)
-- Big amount input with currency selector
-- Payment method
-- **Deduct From**: dropdown listing all Incoming ledger items (Bank Accounts, Vouchers, Lended, + custom incoming ledgers) — required, no "(optional)" label
-- **To Be Paid**: dropdown listing all Outgoing ledger items (Credit Card Bills, Borrowed, + custom outgoing ledgers) — required, no "(optional)" label
+## 5. Transaction form: stacked, big controls, single page
+Refactor `TransactionForm.tsx`: remove 2-col grid, stack vertically, taller controls (h-11), bigger icons. Compress spacing (`space-y-2`) so it still fits one viewport on mobile. Save button stays in header.
 
-## 4. Filter & date pickers sizing
+## 6 + 8. Tax calculator overhaul
+In `Calculators.tsx` Tax tab:
+- Multi-income ledger: add rows (label + amount), running total like incoming ledger.
+- Inputs: deductions (80C, 80D, HRA, home-loan interest, NPS, other), regime toggle, age band (for old regime senior/super-senior slabs).
+- Output breakdown card: Gross → Standard Deduction → Chapter VI-A → Taxable → Slab-wise tax rows → Rebate 87A → Surcharge → Cess 4% → **Total tax**.
+- No explanatory paragraphs, only labels + numbers.
 
-Audit all date range filters (Transactions, Dashboard, exports), Profile DOB, Add Transaction date, etc. Wrap all date pickers in `flex-1 min-w-0` with consistent height `h-10` so they don't overflow or dwarf siblings.
-
-## 5. Savings page redesign
-
-- Top: 2 cards — "This Month Saved", "All Time Saved" (both clickable).
-- Click "This Month Saved" → `/savings/this-month` page with table of this month's saving transactions.
-- Click "All Time Saved" → `/savings/history` page with month-by-month table + grand total synced with All-Time card.
-- Keep Emergency Fund card as-is (Add/Withdraw).
-- Add "Previous Months Savings Transactions" card.
-
-## 6. Custom ledger deletion
-
-Add delete button on user-created ledgers (NOT on the 5 protected defaults). Confirmation page (not popup). Cascade deletes its entries.
-
-## 7. Detailed ledgers in exports
-
-Update `exportToExcel.ts`:
-- Excel: add one sheet per custom ledger with all entries.
-- PDF/HTML: add a "Ledgers" section listing each ledger with its entries table.
-
-## 8. Daily-rotating gradients (all pages)
-
-Extend the existing daily palette in `main.tsx` to also drive page-header gradients (not just dark body bg). Add `--page-grad` CSS var and use across hero headers in Dashboard, Incoming, Outgoing, Savings, Profile, Transactions.
-
-## 9. Dashboard
-
-- Increase main "Dashboard"/welcome heading size (e.g. `text-3xl`→`text-4xl`) and apply the daily gradient text style.
-
-## 10. Bottom nav (Bubble OS feel)
-
-Smooth spring transitions, scale + glow on active, blurred translucent bar, larger Transactions icon (center), haptics on tap if available. Implemented with framer-motion.
-
-## 11. Budget Calendar
-
-New "Calendar" view on Budget page:
-- Month grid; each day shows colored dots — one color per budget category that had spending that day (from `transactions` table).
-- Filter chips above calendar to toggle which categories to show.
-
-## 12. Badges hardening
-
-- DB: add unique constraint `(user_id, code)` if missing; cleanup query to delete duplicates keeping earliest.
-- Raise thresholds in `useBadges` award logic (e.g. Great Saver ≥ 30%, Super Saver ≥ 45%, Frugal < 50% spend, etc.).
-- Remove "AI awards badge per conversation"; BuddyAI no longer calls `award`. Only system rules award, and only on meaningful milestones (e.g. 3 consecutive months in budget, ≥ 6 months savings history, etc.).
-
----
+## 7. Split settlement
+On Splits page (per-friend group) add **Settle Up** button → marks all entries between user and that friend as settled (or zeroes net by inserting balancing entry). Settled entries collapse under a "Settled" accordion. Trip page also gets per-pair settle button after computing net.
 
 ## Technical notes
+- DB migration: `friendships`, `shared_badges` with proper GRANT + RLS (visible to either participant).
+- New deps: `jspdf`, `jspdf-autotable` (lightweight, already common). Check if installed; install only if missing.
+- Routes added: `/friends`, `/splits/trip/:id`.
+- All new copy stays label-only; no helper sentences.
 
-- **New routes** registered in `src/App.tsx`.
-- **New edge function**: `supabase/functions/delete-account/index.ts` using `SUPABASE_SERVICE_ROLE_KEY` to wipe user data + `auth.admin.deleteUser`.
-- **Migration**: unique index `badges_user_code_uniq`; cleanup duplicates.
-- **Shared component**: `src/components/DetailPageShell.tsx` (back arrow + close + title + daily gradient header).
-- **Date picker component**: `src/components/DatePickerField.tsx` to standardize sizing everywhere.
-- **No DB schema changes** beyond badges unique index.
-
----
-
-## Scope / order of execution
-
-I'll ship in this order so each track is independently usable:
-1. Auth (Apple fix, forgot password, profile reset, delete account, DOB picker)
-2. Page-replaces-popup framework + Add/Detail Transaction pages
-3. Filter/date sizing pass
-4. Savings redesign + history pages
-5. Custom ledger delete + detailed exports
-6. Daily gradients + Dashboard heading + Bubble OS nav
-7. Budget calendar
-8. Badges cleanup
-
-This is a multi-message effort — approve and I'll start with track 1.
+## Out of scope (will not do this turn unless asked)
+- Realtime presence / chat between friends.
+- Server-side trip storage (kept client-side until you ask).

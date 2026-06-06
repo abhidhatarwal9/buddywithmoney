@@ -77,6 +77,33 @@ export type Database = {
         }
         Relationships: []
       }
+      friendships: {
+        Row: {
+          addressee_id: string
+          created_at: string
+          id: string
+          requester_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          addressee_id: string
+          created_at?: string
+          id?: string
+          requester_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          addressee_id?: string
+          created_at?: string
+          id?: string
+          requester_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       incoming: {
         Row: {
           amount: number
@@ -341,6 +368,36 @@ export type Database = {
           updated_at?: string
           user_id?: string
           year?: number
+        }
+        Relationships: []
+      }
+      shared_badges: {
+        Row: {
+          badge_code: string
+          badge_icon: string | null
+          badge_name: string | null
+          created_at: string
+          from_user_id: string
+          id: string
+          to_user_id: string
+        }
+        Insert: {
+          badge_code: string
+          badge_icon?: string | null
+          badge_name?: string | null
+          created_at?: string
+          from_user_id: string
+          id?: string
+          to_user_id: string
+        }
+        Update: {
+          badge_code?: string
+          badge_icon?: string | null
+          badge_name?: string | null
+          created_at?: string
+          from_user_id?: string
+          id?: string
+          to_user_id?: string
         }
         Relationships: []
       }
