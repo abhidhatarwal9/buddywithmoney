@@ -417,8 +417,7 @@ export default function CalculatorsPage() {
           <CardContent className="p-5 flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-rose-500 flex items-center justify-center shadow"><Calculator className="w-6 h-6 text-white" /></div>
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Financial Calculators</p>
-              <p className="text-sm font-bold">Plan smarter with quick math</p>
+              <p className="text-sm font-bold">Financial Calculators</p>
             </div>
           </CardContent>
         </Card>
