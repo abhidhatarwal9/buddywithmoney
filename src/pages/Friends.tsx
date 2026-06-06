@@ -29,7 +29,7 @@ export default function FriendsPage() {
     queryFn: async () => {
       const { data, error } = await supabase.from('friendships' as any).select('*');
       if (error) throw error;
-      return (data || []) as Friendship[];
+      return ((data || []) as unknown) as Friendship[];
     },
     enabled: !!user,
   });
