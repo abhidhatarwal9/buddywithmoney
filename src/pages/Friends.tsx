@@ -52,13 +52,9 @@ export default function FriendsPage() {
     queryFn: async () => {
       const term = q.trim();
       if (term.length < 2) return [] as Profile[];
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('user_id, display_name, username, avatar_url')
-        .or(`username.ilike.%${term}%,display_name.ilike.%${term}%`)
-        .limit(20);
+      const { data, error } = await supabase.rpc('search_profiles' as any, { term });
       if (error) throw error;
-      return ((data || []) as Profile[]).filter(p => p.user_id !== user?.id);
+      return (((data || []) as unknown) as Profile[]).filter(p => p.user_id !== user?.id);
     },
     enabled: !!user && q.trim().length >= 2,
   });
