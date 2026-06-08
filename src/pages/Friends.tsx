@@ -39,9 +39,9 @@ export default function FriendsPage() {
     queryKey: ['friend_profiles', allLinkedIds.join(',')],
     queryFn: async () => {
       if (allLinkedIds.length === 0) return [] as Profile[];
-      const { data, error } = await supabase.from('profiles').select('user_id, display_name, username, avatar_url').in('user_id', allLinkedIds);
+      const { data, error } = await supabase.rpc('get_profiles_public' as any, { ids: allLinkedIds });
       if (error) throw error;
-      return (data || []) as Profile[];
+      return ((data || []) as unknown) as Profile[];
     },
     enabled: !!user && allLinkedIds.length > 0,
   });
