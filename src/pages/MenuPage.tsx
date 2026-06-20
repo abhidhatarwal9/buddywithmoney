@@ -5,8 +5,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
-  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users,
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock,
 } from 'lucide-react';
+import AppLockDialog from '@/components/AppLockDialog';
 import { Switch } from '@/components/ui/switch';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
