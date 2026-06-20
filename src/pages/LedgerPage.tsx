@@ -241,3 +241,64 @@ export default function LedgerPage({ side }: { side: Side }) {
     </div>
   );
 }
+
+function exportLedgerPdf(opts: {
+  title: string;
+  side: Side;
+  rangeLabel: string;
+  entries: any[];
+  total: number;
+  currencySymbol: string;
+  formatAmount: (n: number) => string;
+}) {
+  const { title, side, rangeLabel, entries, total, formatAmount } = opts;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+
+  // Gradient header (simulated with horizontal slices)
+  const startColor = side === 'in' ? [16, 185, 129] : [244, 63, 94];   // emerald / rose
+  const endColor   = side === 'in' ? [45, 212, 191] : [251, 146, 60];  // teal / orange
+  const headerH = 90;
+  const slices = 60;
+  for (let i = 0; i < slices; i++) {
+    const t = i / (slices - 1);
+    const r = Math.round(startColor[0] + (endColor[0] - startColor[0]) * t);
+    const g = Math.round(startColor[1] + (endColor[1] - startColor[1]) * t);
+    const b = Math.round(startColor[2] + (endColor[2] - startColor[2]) * t);
+    doc.setFillColor(r, g, b);
+    doc.rect((pageW / slices) * i, 0, pageW / slices + 1, headerH, 'F');
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text(title, 32, 40);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text(`${side === 'in' ? 'Incoming Ledger' : 'Outgoing Ledger'}  ·  ${rangeLabel}`, 32, 60);
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 32, 76);
+
+  const rows = entries.map((e) => [
+    e.person_name || '-',
+    e.date || '-',
+    e.notes || '-',
+    e.is_settled ? 'Settled' : 'Pending',
+    formatAmount(Number(e.amount || 0)),
+  ]);
+
+  autoTable(doc, {
+    startY: headerH + 18,
+    head: [['Name', 'Date', 'Notes', 'Status', 'Amount']],
+    body: rows,
+    foot: [['', '', '', 'Total', formatAmount(total)]],
+    theme: 'grid',
+    styles: { fontSize: 10, cellPadding: 8, textColor: [30, 41, 59] },
+    headStyles: { fillColor: startColor as any, textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: side === 'in' ? [236, 253, 245] : [255, 241, 242] },
+    footStyles: { fillColor: endColor as any, textColor: 255, fontStyle: 'bold' },
+    columnStyles: { 4: { halign: 'right' }, 3: { halign: 'center' } },
+    margin: { left: 24, right: 24 },
+  });
+
+  doc.save(`${title.replace(/[^a-z0-9]+/gi, '_')}_ledger.pdf`);
+}
