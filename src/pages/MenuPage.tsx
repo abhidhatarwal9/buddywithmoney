@@ -34,7 +34,7 @@ function Row({ icon: Icon, label, onClick, right, danger }: any) {
 
 export default function MenuPage() {
   const nav = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { currency, setCurrencyCode } = useCurrency();
   const { theme, toggleTheme } = useTheme();
   const [clearOpen, setClearOpen] = useState(false);
