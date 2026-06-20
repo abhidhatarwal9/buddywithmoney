@@ -5,8 +5,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
-  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users,
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock,
 } from 'lucide-react';
+import AppLockDialog from '@/components/AppLockDialog';
 import { Switch } from '@/components/ui/switch';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
@@ -33,11 +34,12 @@ function Row({ icon: Icon, label, onClick, right, danger }: any) {
 
 export default function MenuPage() {
   const nav = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const { currency, setCurrencyCode } = useCurrency();
   const { theme, toggleTheme } = useTheme();
   const [clearOpen, setClearOpen] = useState(false);
   const [badgesOpen, setBadgesOpen] = useState(false);
+  const [lockOpen, setLockOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const badgesHook = useBadges();
 
@@ -124,6 +126,7 @@ export default function MenuPage() {
           </div>
         )}
         <Row icon={Palette} label="Appearance" onClick={() => nav('/menu/appearance')} />
+        <Row icon={Lock} label="App Lock" onClick={() => setLockOpen(true)} />
         <div className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-card border border-border/40">
           {theme === 'dark' ? <Sun className="w-5 h-5 shrink-0" /> : <Moon className="w-5 h-5 shrink-0" />}
           <span className="flex-1 text-left font-medium text-sm">Dark Mode</span>
@@ -139,6 +142,7 @@ export default function MenuPage() {
 
       <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
       <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={[...systemDefs, ...aiOnly]} />
+      {user && <AppLockDialog open={lockOpen} onOpenChange={setLockOpen} userId={user.id} />}
     </DetailPageShell>
   );
 }

@@ -9,9 +9,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Save, X, ChevronRight, EyeOff, Repeat, CheckCircle2, FileDown } from 'lucide-react';
 import { isEmiLedger, PROTECTED_IN, PROTECTED_OUT } from '@/hooks/useCustomLedgers';
 import { getFlag, setFlag } from '@/lib/ledgerMonthFlags';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
 
 const fmt = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -192,9 +194,22 @@ export default function LedgerPage({ side }: { side: Side }) {
 
       <Card className="border-0 shadow-md rounded-2xl">
         <CardContent className="p-3 space-y-3">
-          <Button onClick={() => navigate(`${back}/ledger/${id}/entry/new`)} className="w-full rounded-xl gap-2 active:scale-95">
-            <Plus className="w-4 h-4" /> Add Entry
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={() => navigate(`${back}/ledger/${id}/entry/new`)} className="rounded-xl gap-2 active:scale-95">
+              <Plus className="w-4 h-4" /> Add Entry
+            </Button>
+            <Button variant="outline" onClick={() => exportLedgerPdf({
+              title: ledgerName,
+              side,
+              rangeLabel: treatAsRecurring ? (recurring ? 'Recurring · all months' : 'Synced · all months') : label,
+              entries: entriesQ.data || [],
+              total,
+              currencySymbol: '',
+              formatAmount,
+            })} className="rounded-xl gap-2 active:scale-95">
+              <FileDown className="w-4 h-4" /> Export PDF
+            </Button>
+          </div>
 
           <div className="rounded-2xl bg-background overflow-hidden border border-border/40">
             {(entriesQ.data || []).length === 0 && (
@@ -225,4 +240,65 @@ export default function LedgerPage({ side }: { side: Side }) {
       </Card>
     </div>
   );
+}
+
+function exportLedgerPdf(opts: {
+  title: string;
+  side: Side;
+  rangeLabel: string;
+  entries: any[];
+  total: number;
+  currencySymbol: string;
+  formatAmount: (n: number) => string;
+}) {
+  const { title, side, rangeLabel, entries, total, formatAmount } = opts;
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageW = doc.internal.pageSize.getWidth();
+
+  // Gradient header (simulated with horizontal slices)
+  const startColor = side === 'in' ? [16, 185, 129] : [244, 63, 94];   // emerald / rose
+  const endColor   = side === 'in' ? [45, 212, 191] : [251, 146, 60];  // teal / orange
+  const headerH = 90;
+  const slices = 60;
+  for (let i = 0; i < slices; i++) {
+    const t = i / (slices - 1);
+    const r = Math.round(startColor[0] + (endColor[0] - startColor[0]) * t);
+    const g = Math.round(startColor[1] + (endColor[1] - startColor[1]) * t);
+    const b = Math.round(startColor[2] + (endColor[2] - startColor[2]) * t);
+    doc.setFillColor(r, g, b);
+    doc.rect((pageW / slices) * i, 0, pageW / slices + 1, headerH, 'F');
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text(title, 32, 40);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text(`${side === 'in' ? 'Incoming Ledger' : 'Outgoing Ledger'}  ·  ${rangeLabel}`, 32, 60);
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 32, 76);
+
+  const rows = entries.map((e) => [
+    e.person_name || '-',
+    e.date || '-',
+    e.notes || '-',
+    e.is_settled ? 'Settled' : 'Pending',
+    formatAmount(Number(e.amount || 0)),
+  ]);
+
+  autoTable(doc, {
+    startY: headerH + 18,
+    head: [['Name', 'Date', 'Notes', 'Status', 'Amount']],
+    body: rows,
+    foot: [['', '', '', 'Total', formatAmount(total)]],
+    theme: 'grid',
+    styles: { fontSize: 10, cellPadding: 8, textColor: [30, 41, 59] },
+    headStyles: { fillColor: startColor as any, textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: side === 'in' ? [236, 253, 245] : [255, 241, 242] },
+    footStyles: { fillColor: endColor as any, textColor: 255, fontStyle: 'bold' },
+    columnStyles: { 4: { halign: 'right' }, 3: { halign: 'center' } },
+    margin: { left: 24, right: 24 },
+  });
+
+  doc.save(`${title.replace(/[^a-z0-9]+/gi, '_')}_ledger.pdf`);
 }

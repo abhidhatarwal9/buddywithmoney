@@ -140,12 +140,42 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
   const accent = side === 'in' ? 'text-emerald-600' : 'text-rose-600';
 
   const [amtDialog, setAmtDialog] = useState<null | 'add' | 'withdraw'>(null);
-  const applyAdjust = (n: number) => {
-    const delta = amtDialog === 'add' ? +1 : -1;
+  const historyQ = useQuery({
+    queryKey: ['ledger_adjustments', eid],
+    queryFn: async () => {
+      if (isNew) return [];
+      const { data, error } = await supabase
+        .from('ledger_adjustments' as any)
+        .select('*')
+        .eq('ledger_entry_id', eid!)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+    enabled: !isNew && !!eid,
+  });
+  const applyAdjust = async (n: number) => {
+    const isAdd = amtDialog === 'add';
+    const delta = isAdd ? +1 : -1;
     const current = Number(form.amount) || 0;
     const next = Math.max(0, current + delta * n);
-    setForm(f => ({ ...f, amount: String(Number(next.toFixed(3))) }));
-    toast.success(`${delta > 0 ? 'Added' : 'Withdrew'} ${n}`);
+    const nextStr = String(Number(next.toFixed(3)));
+    setForm(f => ({ ...f, amount: nextStr }));
+    if (!isNew && eid) {
+      // Persist amount + log history immediately
+      const { error: upErr } = await supabase.from('ledger_entries' as any).update({ amount: Number(nextStr) }).eq('id', eid);
+      if (upErr) { toast.error(upErr.message); return; }
+      const { error: hErr } = await supabase.from('ledger_adjustments' as any).insert({
+        user_id: user!.id,
+        ledger_entry_id: eid,
+        kind: isAdd ? 'add' : 'withdraw',
+        amount: n,
+      });
+      if (hErr) { toast.error(hErr.message); return; }
+      qc.invalidateQueries({ queryKey: ['ledger_adjustments', eid] });
+      invalidate();
+    }
+    toast.success(`${isAdd ? 'Added' : 'Withdrew'} ${n}`);
   };
 
   return (
@@ -224,6 +254,36 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
           </div>
         </CardContent>
       </Card>
+
+      {!isNew && (historyQ.data?.length ?? 0) > 0 && (
+        <Card className="border-0 shadow-md rounded-3xl">
+          <CardContent className="p-4 space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold">History</p>
+              <span className="text-[11px] text-muted-foreground">{historyQ.data!.length} entries</span>
+            </div>
+            <div className="divide-y divide-border/40 rounded-2xl bg-muted/30 overflow-hidden">
+              {historyQ.data!.map((h) => (
+                <div key={h.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className={`inline-flex w-6 h-6 rounded-full items-center justify-center text-white ${h.kind === 'add' ? 'bg-emerald-500' : 'bg-rose-500'}`}>
+                      {h.kind === 'add' ? <Plus className="w-3.5 h-3.5" /> : <Minus className="w-3.5 h-3.5" />}
+                    </span>
+                    <div>
+                      <p className="font-medium capitalize">{h.kind}</p>
+                      <p className="text-[10px] text-muted-foreground">{new Date(h.created_at).toLocaleString()}</p>
+                    </div>
+                  </div>
+                  <p className={`font-semibold ${h.kind === 'add' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                    {h.kind === 'add' ? '+' : '-'}{currency.symbol}{Number(h.amount).toFixed(3)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <AmountDialog
         open={amtDialog !== null}
         onOpenChange={(o) => !o && setAmtDialog(null)}
