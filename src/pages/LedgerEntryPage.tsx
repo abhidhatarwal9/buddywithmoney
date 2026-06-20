@@ -140,12 +140,42 @@ export default function LedgerEntryPage({ side }: { side: Side }) {
   const accent = side === 'in' ? 'text-emerald-600' : 'text-rose-600';
 
   const [amtDialog, setAmtDialog] = useState<null | 'add' | 'withdraw'>(null);
-  const applyAdjust = (n: number) => {
-    const delta = amtDialog === 'add' ? +1 : -1;
+  const historyQ = useQuery({
+    queryKey: ['ledger_adjustments', eid],
+    queryFn: async () => {
+      if (isNew) return [];
+      const { data, error } = await supabase
+        .from('ledger_adjustments' as any)
+        .select('*')
+        .eq('ledger_entry_id', eid!)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+    enabled: !isNew && !!eid,
+  });
+  const applyAdjust = async (n: number) => {
+    const isAdd = amtDialog === 'add';
+    const delta = isAdd ? +1 : -1;
     const current = Number(form.amount) || 0;
     const next = Math.max(0, current + delta * n);
-    setForm(f => ({ ...f, amount: String(Number(next.toFixed(3))) }));
-    toast.success(`${delta > 0 ? 'Added' : 'Withdrew'} ${n}`);
+    const nextStr = String(Number(next.toFixed(3)));
+    setForm(f => ({ ...f, amount: nextStr }));
+    if (!isNew && eid) {
+      // Persist amount + log history immediately
+      const { error: upErr } = await supabase.from('ledger_entries' as any).update({ amount: Number(nextStr) }).eq('id', eid);
+      if (upErr) { toast.error(upErr.message); return; }
+      const { error: hErr } = await supabase.from('ledger_adjustments' as any).insert({
+        user_id: user!.id,
+        ledger_entry_id: eid,
+        kind: isAdd ? 'add' : 'withdraw',
+        amount: n,
+      });
+      if (hErr) { toast.error(hErr.message); return; }
+      qc.invalidateQueries({ queryKey: ['ledger_adjustments', eid] });
+      invalidate();
+    }
+    toast.success(`${isAdd ? 'Added' : 'Withdrew'} ${n}`);
   };
 
   return (
