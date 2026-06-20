@@ -37,6 +37,7 @@ import TripPage from "@/pages/TripPage";
 import Friends from "@/pages/Friends";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
+import AppLock from "@/components/AppLock";
 import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
 
@@ -54,6 +55,7 @@ const App = () => (
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
+        <AppLock>
         <WelcomeSplash />
         <CurrencyProvider>
           <MonthYearProvider>
@@ -98,6 +100,7 @@ const App = () => (
             </TooltipProvider>
           </MonthYearProvider>
         </CurrencyProvider>
+        </AppLock>
       </AuthProvider>
     </BrowserRouter>
   </QueryClientProvider>
