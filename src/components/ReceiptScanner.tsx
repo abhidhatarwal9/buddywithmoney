@@ -128,8 +128,8 @@ export default function ReceiptScanner({ open, onOpenChange, categories, incomin
       const path = `${user.id}/${Date.now()}_${imageFile.name}`;
       const { error } = await supabase.storage.from('receipts').upload(path, imageFile);
       if (!error) {
-        const { data: urlData } = supabase.storage.from('receipts').getPublicUrl(path);
-        receiptUrl = urlData.publicUrl;
+        const { data: urlData } = await supabase.storage.from('receipts').createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+        receiptUrl = urlData?.signedUrl ?? null;
       }
     }
 
