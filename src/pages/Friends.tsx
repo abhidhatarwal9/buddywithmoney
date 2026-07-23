@@ -211,6 +211,43 @@ export default function FriendsPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!viewProfile} onOpenChange={(o) => !o && setViewProfile(null)}>
+        <DialogContent className="max-w-sm rounded-3xl">
+          <DialogHeader><DialogTitle>Friend profile</DialogTitle></DialogHeader>
+          {viewProfile && (
+            <div className="space-y-4">
+              <div className="flex flex-col items-center text-center gap-2 pt-2">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-2xl font-bold overflow-hidden shadow-lg">
+                  {viewProfile.avatar_url
+                    ? <img src={viewProfile.avatar_url} alt="" className="w-full h-full object-cover" />
+                    : label(viewProfile).charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-lg font-bold">{label(viewProfile)}</p>
+                  {viewProfile.username && <p className="text-xs text-muted-foreground">@{viewProfile.username}</p>}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-2xl bg-muted/40 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Display name</p>
+                  <p className="text-sm font-semibold mt-0.5 truncate">{viewProfile.display_name || '—'}</p>
+                </div>
+                <div className="rounded-2xl bg-muted/40 p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Username</p>
+                  <p className="text-sm font-semibold mt-0.5 truncate">{viewProfile.username ? `@${viewProfile.username}` : '—'}</p>
+                </div>
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => { setShareFor({ id: viewProfile.user_id, name: label(viewProfile) }); setViewProfile(null); }}>
+                  <Award className="w-4 h-4 mr-1" /> Share badge
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground text-center">Contact details are kept private.</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </DetailPageShell>
   );
 }
