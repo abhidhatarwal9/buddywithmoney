@@ -92,6 +92,7 @@ const App = () => (
                 <Route path="/splits" element={<ProtectedRoute><Splits /></ProtectedRoute>} />
                 <Route path="/splits/trip/:id" element={<ProtectedRoute><TripPage /></ProtectedRoute>} />
                 <Route path="/friends" element={<ProtectedRoute><Friends /></ProtectedRoute>} />
+                <Route path="/big-spendings" element={<ProtectedRoute><BigSpendings /></ProtectedRoute>} />
 
                 <Route path="/investments" element={<ProtectedRoute><Investments /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
