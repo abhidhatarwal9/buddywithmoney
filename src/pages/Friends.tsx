@@ -22,6 +22,7 @@ export default function FriendsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [shareFor, setShareFor] = useState<{ id: string; name: string } | null>(null);
+  const [viewProfile, setViewProfile] = useState<Profile | null>(null);
   const badges = useBadges();
 
   const friendships = useQuery({
