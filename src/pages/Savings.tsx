@@ -3,7 +3,7 @@ import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, ChevronRight, TrendingUp, Calculator } from 'lucide-react';
+import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame } from 'lucide-react';
 import EmergencyFundCard from '@/components/EmergencyFundCard';
 import ThisMonthSavedCard from '@/components/ThisMonthSavedCard';
 
