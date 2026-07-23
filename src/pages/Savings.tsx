@@ -52,6 +52,25 @@ export default function SavingsPage() {
         </div>
       </button>
 
+      {/* Big Spendings card */}
+      <button
+        onClick={() => nav('/big-spendings')}
+        className="w-full text-left rounded-3xl border-0 shadow-lg p-5 bg-gradient-to-br from-rose-500/15 via-orange-500/15 to-amber-500/15 dark:from-rose-900/30 dark:to-amber-900/30 active:scale-[0.98] transition"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shadow-md">
+              <Flame className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Big Spendings</p>
+              <p className="text-xs text-muted-foreground">Track your large one-off expenses</p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
+        </div>
+      </button>
+
       {/* Calculators big card */}
       <button
         onClick={() => nav('/calculators')}
