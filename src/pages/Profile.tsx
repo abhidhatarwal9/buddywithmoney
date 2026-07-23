@@ -76,8 +76,8 @@ const ProfilePage = () => {
     const path = `${user.id}/avatar_${Date.now()}.${file.name.split('.').pop()}`;
     const { error } = await supabase.storage.from('receipts').upload(path, file);
     if (!error) {
-      const { data } = supabase.storage.from('receipts').getPublicUrl(path);
-      setForm(f => ({ ...f, avatar_url: data.publicUrl }));
+      const { data } = await supabase.storage.from('receipts').createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+      if (data?.signedUrl) setForm(f => ({ ...f, avatar_url: data.signedUrl }));
     }
   };
 
