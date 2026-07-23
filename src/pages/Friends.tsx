@@ -148,11 +148,15 @@ export default function FriendsPage() {
               const p = pmap.get(otherId(f));
               return (
                 <div key={f.id} className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-card border border-border/40">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-sm font-bold">{label(p).charAt(0).toUpperCase()}</div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate">{label(p)}</p>
-                    {p?.username && <p className="text-[10px] text-muted-foreground">@{p.username}</p>}
-                  </div>
+                  <button onClick={() => p && setViewProfile(p)} className="flex items-center gap-2 flex-1 min-w-0 text-left active:scale-[0.98] transition">
+                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white text-sm font-bold overflow-hidden">
+                      {p?.avatar_url ? <img src={p.avatar_url} alt="" className="w-full h-full object-cover" /> : label(p).charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate">{label(p)}</p>
+                      {p?.username && <p className="text-[10px] text-muted-foreground">@{p.username}</p>}
+                    </div>
+                  </button>
                   <Button size="sm" variant="outline" className="h-8 rounded-xl gap-1 text-xs" onClick={() => setShareFor({ id: otherId(f), name: label(p) })}>
                     <Award className="w-3.5 h-3.5" /> Share
                   </Button>
