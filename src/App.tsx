@@ -35,6 +35,7 @@ import Calculators from "@/pages/Calculators";
 import Splits from "@/pages/Splits";
 import TripPage from "@/pages/TripPage";
 import Friends from "@/pages/Friends";
+import BigSpendings from "@/pages/BigSpendings";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
 import AppLock from "@/components/AppLock";
