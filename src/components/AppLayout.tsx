@@ -157,6 +157,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
       <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={allBadges} />
       <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
+      <FloatingCalculator />
     </div>
   );
 };
