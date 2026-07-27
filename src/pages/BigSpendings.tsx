@@ -29,6 +29,7 @@ const COLORS = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#8b5cf6', '#22c55e'
 export default function BigSpendings() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const nav = useNavigate();
   const { formatAmount } = useCurrency();
   const { month, year, label } = useMonthYear();
   const [synced, setSynced] = useState<boolean>(() => localStorage.getItem('bigspend_synced') !== '0');
