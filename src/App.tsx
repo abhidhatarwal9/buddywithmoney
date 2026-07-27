@@ -36,6 +36,11 @@ import Splits from "@/pages/Splits";
 import TripPage from "@/pages/TripPage";
 import Friends from "@/pages/Friends";
 import BigSpendings from "@/pages/BigSpendings";
+import BigSpendingEntry from "@/pages/BigSpendingEntry";
+import BigSpendingCategoriesPage from "@/pages/BigSpendingCategories";
+import ShareReceive from "@/pages/ShareReceive";
+import UnsettledInbox from "@/pages/UnsettledInbox";
+import FriendsActivity from "@/pages/FriendsActivity";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
 import AppLock from "@/components/AppLock";
