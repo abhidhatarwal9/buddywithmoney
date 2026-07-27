@@ -108,6 +108,10 @@ const TransactionsPage = () => {
         <ChevronRight className="w-4 h-4 text-muted-foreground" />
       </button>
 
+      <UnsettledInboxLink />
+
+
+
 
       {showFilters && (
         <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-violet-50/20 dark:to-violet-950/10">
