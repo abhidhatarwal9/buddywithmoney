@@ -240,4 +240,32 @@ function FilterBlock({ label, children }: { label: string; children: React.React
   );
 }
 
+function UnsettledCount() {
+  const nav = useNavigate();
+  const { user } = useAuth();
+  const { data } = useQuery({
+    queryKey: ['unsettled_count', user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from('transactions').select('id', { count: 'exact', head: true }).eq('is_unsettled', true);
+      if (error) return 0;
+      return count || 0;
+    },
+    enabled: !!user,
+  });
+  const n = data || 0;
+  return (
+    <button onClick={() => nav('/transactions/inbox')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-amber-500/15 via-orange-500/15 to-rose-500/15 active:scale-[0.98] transition flex items-center gap-3">
+      <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow relative">
+        <Inbox className="w-5 h-5 text-white" />
+        {n > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">{n}</span>}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold">Unsettled Inbox</p>
+        <p className="text-[11px] text-muted-foreground">{n === 0 ? 'Shared transactions land here' : `${n} awaiting a category`}</p>
+      </div>
+      <ChevronRight className="w-4 h-4 text-muted-foreground" />
+    </button>
+  );
+}
+
 export default TransactionsPage;
