@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { useTransactions, useSalaryBudget, useOutgoing, useIncoming } from '@/hooks/useBudgetData';
 import { useCurrency } from '@/contexts/CurrencyContext';
