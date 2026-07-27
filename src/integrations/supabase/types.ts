@@ -47,6 +47,36 @@ export type Database = {
         }
         Relationships: []
       }
+      big_spending_categories: {
+        Row: {
+          color: string | null
+          created_at: string
+          icon: string | null
+          id: string
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string | null
+          created_at?: string
+          icon?: string | null
+          id?: string
+          name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string | null
+          created_at?: string
+          icon?: string | null
+          id?: string
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       big_spendings: {
         Row: {
           amount: number
@@ -323,6 +353,7 @@ export type Database = {
           date_of_birth: string | null
           display_name: string | null
           id: string
+          last_active_at: string
           monthly_salary: number | null
           phone: string | null
           salary_date: number | null
@@ -336,6 +367,7 @@ export type Database = {
           date_of_birth?: string | null
           display_name?: string | null
           id?: string
+          last_active_at?: string
           monthly_salary?: number | null
           phone?: string | null
           salary_date?: number | null
@@ -349,6 +381,7 @@ export type Database = {
           date_of_birth?: string | null
           display_name?: string | null
           id?: string
+          last_active_at?: string
           monthly_salary?: number | null
           phone?: string | null
           salary_date?: number | null
@@ -482,8 +515,10 @@ export type Database = {
           deduct_from_id: string | null
           deduct_from_name: string | null
           id: string
+          is_unsettled: boolean
           notes: string | null
           payment_method: string
+          raw_share_text: string | null
           receipt_image_url: string | null
           to_be_paid_id: string | null
           to_be_paid_name: string | null
@@ -499,8 +534,10 @@ export type Database = {
           deduct_from_id?: string | null
           deduct_from_name?: string | null
           id?: string
+          is_unsettled?: boolean
           notes?: string | null
           payment_method?: string
+          raw_share_text?: string | null
           receipt_image_url?: string | null
           to_be_paid_id?: string | null
           to_be_paid_name?: string | null
@@ -516,8 +553,10 @@ export type Database = {
           deduct_from_id?: string | null
           deduct_from_name?: string | null
           id?: string
+          is_unsettled?: boolean
           notes?: string | null
           payment_method?: string
+          raw_share_text?: string | null
           receipt_image_url?: string | null
           to_be_paid_id?: string | null
           to_be_paid_name?: string | null
@@ -544,6 +583,7 @@ export type Database = {
         Returns: {
           avatar_url: string
           display_name: string
+          last_active_at: string
           user_id: string
           username: string
         }[]
@@ -557,6 +597,7 @@ export type Database = {
           username: string
         }[]
       }
+      touch_profile_activity: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

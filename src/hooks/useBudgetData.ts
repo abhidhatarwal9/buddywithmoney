@@ -255,7 +255,7 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
     queryKey: ['transactions', user?.id, startDate, endDate],
     queryFn: async () => {
       const { data, error } = await supabase
-        .from('transactions').select('*').gte('date', startDate).lt('date', endDate).order('date', { ascending: false });
+        .from('transactions').select('*').eq('is_unsettled', false).gte('date', startDate).lt('date', endDate).order('date', { ascending: false });
       if (error) throw error;
       return data as Transaction[];
     },

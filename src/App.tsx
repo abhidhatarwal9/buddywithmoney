@@ -36,6 +36,11 @@ import Splits from "@/pages/Splits";
 import TripPage from "@/pages/TripPage";
 import Friends from "@/pages/Friends";
 import BigSpendings from "@/pages/BigSpendings";
+import BigSpendingEntry from "@/pages/BigSpendingEntry";
+import BigSpendingCategoriesPage from "@/pages/BigSpendingCategories";
+import ShareReceive from "@/pages/ShareReceive";
+import UnsettledInbox from "@/pages/UnsettledInbox";
+import FriendsActivity from "@/pages/FriendsActivity";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
 import AppLock from "@/components/AppLock";
@@ -97,6 +102,11 @@ const App = () => (
                 <Route path="/investments" element={<ProtectedRoute><Investments /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/founder" element={<ProtectedRoute><Founder /></ProtectedRoute>} />
+                <Route path="/big-spendings/categories" element={<ProtectedRoute><BigSpendingCategoriesPage /></ProtectedRoute>} />
+                <Route path="/big-spendings/entry/:id" element={<ProtectedRoute><BigSpendingEntry /></ProtectedRoute>} />
+                <Route path="/share-receive" element={<ProtectedRoute><ShareReceive /></ProtectedRoute>} />
+                <Route path="/transactions/inbox" element={<ProtectedRoute><UnsettledInbox /></ProtectedRoute>} />
+                <Route path="/friends/activity" element={<ProtectedRoute><FriendsActivity /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </TooltipProvider>
