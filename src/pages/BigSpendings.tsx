@@ -172,23 +172,34 @@ export default function BigSpendings() {
       )}
 
       {/* Entries */}
+      <button onClick={() => nav('/big-spendings/categories')} className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-card border border-border/40 active:scale-[0.98] transition">
+        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white"><Tag className="w-4 h-4" /></div>
+        <div className="flex-1 text-left">
+          <p className="text-sm font-semibold">Manage categories</p>
+          <p className="text-[10px] text-muted-foreground">Add, rename, or delete your own categories</p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+      </button>
+
       <Card className="border-0 shadow-sm rounded-3xl">
         <CardContent className="p-3 space-y-2">
           <p className="text-sm font-semibold px-1">Entries</p>
           {rows.length === 0 && <p className="text-xs text-muted-foreground text-center py-6">No entries yet. Tap Add to log your first big spending.</p>}
           {rows.map(r => (
             <div key={r.id} className="flex items-center gap-3 px-3 py-2.5 rounded-2xl bg-muted/40">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white text-xs font-bold">
-                {r.category.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold truncate">{r.category}</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {new Date(r.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
-                  {r.notes ? ` · ${r.notes}` : ''}
-                </p>
-              </div>
-              <p className="text-sm font-bold">{formatAmount(Number(r.amount))}</p>
+              <button onClick={() => nav(`/big-spendings/entry/${r.id}`)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                  {r.category.charAt(0).toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold truncate">{r.category}</p>
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {new Date(r.date).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
+                    {r.notes ? ` · ${r.notes}` : ''}
+                  </p>
+                </div>
+                <p className="text-sm font-bold shrink-0">{formatAmount(Number(r.amount))}</p>
+              </button>
               <button onClick={() => del.mutate(r.id)} className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500">
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -196,6 +207,7 @@ export default function BigSpendings() {
           ))}
         </CardContent>
       </Card>
+
 
       {/* Add dialog */}
       <Dialog open={openAdd} onOpenChange={setOpenAdd}>
