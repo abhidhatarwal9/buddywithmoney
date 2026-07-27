@@ -66,11 +66,21 @@ export default function BigSpendings() {
     return Array.from(m.entries()).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
   }, [rows]);
 
+  const customCatsQ = useQuery({
+    queryKey: ['big_spending_categories', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('big_spending_categories').select('name').order('name');
+      if (error) throw error;
+      return (data || []).map(r => r.name as string);
+    },
+    enabled: !!user,
+  });
+
   const allCategories = useMemo(() => {
-    const set = new Set(DEFAULT_CATEGORIES);
+    const set = new Set([...(customCatsQ.data || []), ...DEFAULT_CATEGORIES]);
     (q.data || []).forEach(r => set.add(r.category));
     return Array.from(set);
-  }, [q.data]);
+  }, [q.data, customCatsQ.data]);
 
   const add = useMutation({
     mutationFn: async () => {
