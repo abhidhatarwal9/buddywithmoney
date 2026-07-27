@@ -17,6 +17,7 @@ export default function WelcomeSplash() {
     (async () => {
       const { data } = await supabase.from('profiles').select('display_name, username').eq('user_id', user.id).maybeSingle();
       setName(data?.display_name || data?.username || (user.email?.split('@')[0] ?? ''));
+      supabase.rpc('touch_profile_activity' as any).then(() => { /* fire and forget */ });
     })();
     const t = setTimeout(() => {
       setVisible(false);
