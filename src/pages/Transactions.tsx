@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox } from 'lucide-react';
+import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DatePickerField from '@/components/DatePickerField';
 
@@ -112,6 +112,17 @@ const TransactionsPage = () => {
       </button>
 
       <UnsettledCount />
+
+      <button onClick={() => nav('/share-receive')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-violet-500/15 to-purple-500/15 active:scale-[0.98] transition flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow">
+          <Sparkles className="w-5 h-5 text-white" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold">Paste &amp; Parse</p>
+          <p className="text-[11px] text-muted-foreground">Paste a bank SMS / UPI text — AI adds it as unsettled</p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+      </button>
 
 
 
