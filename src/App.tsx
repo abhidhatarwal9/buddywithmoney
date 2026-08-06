@@ -39,6 +39,7 @@ import BigSpendings from "@/pages/BigSpendings";
 import BigSpendingEntry from "@/pages/BigSpendingEntry";
 import BigSpendingCategoriesPage from "@/pages/BigSpendingCategories";
 import ShareReceive from "@/pages/ShareReceive";
+import ShareSetup from "@/pages/ShareSetup";
 import UnsettledInbox from "@/pages/UnsettledInbox";
 import FriendsActivity from "@/pages/FriendsActivity";
 
@@ -105,6 +106,7 @@ const App = () => (
                 <Route path="/big-spendings/categories" element={<ProtectedRoute><BigSpendingCategoriesPage /></ProtectedRoute>} />
                 <Route path="/big-spendings/entry/:id" element={<ProtectedRoute><BigSpendingEntry /></ProtectedRoute>} />
                 <Route path="/share-receive" element={<ProtectedRoute><ShareReceive /></ProtectedRoute>} />
+                <Route path="/share-setup" element={<ProtectedRoute><ShareSetup /></ProtectedRoute>} />
                 <Route path="/transactions/inbox" element={<ProtectedRoute><UnsettledInbox /></ProtectedRoute>} />
                 <Route path="/friends/activity" element={<ProtectedRoute><FriendsActivity /></ProtectedRoute>} />
                 <Route path="*" element={<NotFound />} />

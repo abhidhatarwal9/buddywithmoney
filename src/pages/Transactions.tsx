@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles } from 'lucide-react';
+import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles, Share2 } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DatePickerField from '@/components/DatePickerField';
 
@@ -123,6 +123,18 @@ const TransactionsPage = () => {
         </div>
         <ChevronRight className="w-4 h-4 text-muted-foreground" />
       </button>
+
+      <button onClick={() => nav('/share-setup')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-cyan-500/15 to-blue-500/15 active:scale-[0.98] transition flex items-center gap-3">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow">
+          <Share2 className="w-5 h-5 text-white" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-bold">Set up Sharing</p>
+          <p className="text-[11px] text-muted-foreground">iPhone Shortcut &amp; Android share sheet — one-time setup</p>
+        </div>
+        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+      </button>
+
 
 
 
