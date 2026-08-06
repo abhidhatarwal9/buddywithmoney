@@ -39,6 +39,7 @@ import BigSpendings from "@/pages/BigSpendings";
 import BigSpendingEntry from "@/pages/BigSpendingEntry";
 import BigSpendingCategoriesPage from "@/pages/BigSpendingCategories";
 import ShareReceive from "@/pages/ShareReceive";
+import ShareSetup from "@/pages/ShareSetup";
 import UnsettledInbox from "@/pages/UnsettledInbox";
 import FriendsActivity from "@/pages/FriendsActivity";
 
