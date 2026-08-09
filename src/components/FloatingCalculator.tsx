@@ -4,7 +4,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 const btnBase =
-  'h-14 rounded-2xl text-lg font-semibold transition-all duration-150 active:scale-90 shadow-sm select-none flex items-center justify-center';
+  'h-16 rounded-2xl text-2xl font-semibold transition-all duration-150 active:scale-90 shadow-sm select-none flex items-center justify-center';
 
 export default function FloatingCalculator() {
   const [open, setOpen] = useState(false);
@@ -51,8 +51,8 @@ export default function FloatingCalculator() {
   const op = 'bg-primary/12 text-primary hover:bg-primary/20';
 
   const keys: { label: React.ReactNode; onClick: () => void; className?: string }[] = [
-    { label: 'AC', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-base' },
-    { label: <Delete className="w-5 h-5" />, onClick: back, className: 'bg-muted/70 hover:bg-muted' },
+    { label: 'AC', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-xl' },
+    { label: <Delete className="w-6 h-6" />, onClick: back, className: 'bg-muted/70 hover:bg-muted' },
     { label: '%', onClick: () => append('%'), className: op },
     { label: '÷', onClick: () => append('/'), className: op },
     { label: '7', onClick: () => append('7'), className: num },
