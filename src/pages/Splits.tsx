@@ -226,16 +226,6 @@ export default function Splits() {
         })}
       </div>
 
-      <Dialog open={tripOpen} onOpenChange={setTripOpen}>
-        <DialogContent className="max-w-sm rounded-2xl">
-          <DialogHeader><DialogTitle>New Trip</DialogTitle></DialogHeader>
-          <div className="space-y-2">
-            <Input placeholder="Trip name" value={tripForm.name} onChange={e => setTripForm(f => ({ ...f, name: e.target.value }))} className="h-10" />
-            <Input placeholder="Participants (comma separated)" value={tripForm.people} onChange={e => setTripForm(f => ({ ...f, people: e.target.value }))} className="h-10" />
-            <Button onClick={createTrip} className="w-full h-10 rounded-xl">Create Trip</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
