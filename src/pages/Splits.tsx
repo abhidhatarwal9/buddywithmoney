@@ -8,10 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import DatePickerField from '@/components/DatePickerField';
-import { ArrowLeft, Plus, Trash2, Users, MapPin, CheckCheck } from 'lucide-react';
-import type { Trip } from './TripPage';
+import { ArrowLeft, Plus, Trash2, Users, CheckCheck } from 'lucide-react';
 
 type SplitEntry = {
   id: string;
@@ -27,14 +25,12 @@ type SplitEntry = {
 
 const KEY_PREFIX = 'bwm_splits_';
 const SYNC_KEY = 'bwm_splits_synced';
-const TRIPS_KEY = (uid: string) => `bwm_trips_${uid}`;
 
 function loadAll(userId: string): SplitEntry[] {
   try { const raw = localStorage.getItem(KEY_PREFIX + userId); return raw ? JSON.parse(raw) : []; } catch { return []; }
 }
 function saveAll(userId: string, entries: SplitEntry[]) { try { localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(entries)); } catch {} }
-function loadTrips(uid: string): Trip[] { try { return JSON.parse(localStorage.getItem(TRIPS_KEY(uid)) || '[]'); } catch { return []; } }
-function saveTrips(uid: string, t: Trip[]) { localStorage.setItem(TRIPS_KEY(uid), JSON.stringify(t)); }
+
 
 export default function Splits() {
   const nav = useNavigate();
