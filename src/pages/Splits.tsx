@@ -94,17 +94,8 @@ export default function Splits() {
   const removeEntry = (id: string) => setEntries(prev => prev.filter(e => e.id !== id));
   const settleFriend = (friend: string) => setEntries(prev => prev.map(e => e.friend === friend ? { ...e, settled: true } : e));
 
-  const createTrip = () => {
-    const people = tripForm.people.split(',').map(s => s.trim()).filter(Boolean);
-    if (!tripForm.name.trim() || people.length < 2) return;
-    const t: Trip = { id: crypto.randomUUID(), name: tripForm.name.trim(), participants: people, expenses: [], createdAt: new Date().toISOString() };
-    setTrips(prev => [t, ...prev]);
-    setTripOpen(false);
-    setTripForm({ name: '', people: '' });
-    nav(`/splits/trip/${t.id}`);
-  };
 
-  const removeTrip = (id: string) => setTrips(prev => prev.filter(t => t.id !== id));
+
 
   return (
     <div className="min-h-screen bg-background pb-24">
