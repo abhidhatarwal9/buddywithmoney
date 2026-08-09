@@ -13,6 +13,7 @@ import { useAppearance } from '@/contexts/AppearanceContext';
 import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
 import FloatingCalculator from '@/components/FloatingCalculator';
+import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
 
 const tabs = [
   { path: '/budget', label: 'Budget', icon: Wallet },
@@ -47,6 +48,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const [badgesOpen, setBadgesOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const badgesHook = useBadges();
+  const { features } = useBetaFeatures();
 
   useSwipeNavigation();
 
@@ -157,7 +159,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
       <BadgesDialog open={badgesOpen} onOpenChange={setBadgesOpen} badges={allBadges} />
       <ClearDataDialog open={clearOpen} onOpenChange={setClearOpen} />
-      <FloatingCalculator />
+      {features.floatingCalculator && <FloatingCalculator />}
     </div>
   );
 };

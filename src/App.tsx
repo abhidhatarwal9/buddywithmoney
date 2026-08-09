@@ -6,6 +6,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
+import { BetaFeaturesProvider } from "@/contexts/BetaFeaturesContext";
+import BetaFeaturesPage from "@/pages/BetaFeatures";
+import TripsPage from "@/pages/Trips";
 import "@/contexts/AppearanceContext";
 import AppLayout from "@/components/AppLayout";
 import Auth from "@/pages/Auth";
@@ -66,6 +69,7 @@ const App = () => (
         <WelcomeSplash />
         <CurrencyProvider>
           <MonthYearProvider>
+            <BetaFeaturesProvider>
             <TooltipProvider>
               <Toaster />
               <Sonner />
@@ -78,6 +82,9 @@ const App = () => (
                 <Route path="/budget/new" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/budget/:id" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/menu" element={<ProtectedRoute><MenuPage /></ProtectedRoute>} />
+                <Route path="/menu/beta" element={<ProtectedRoute><BetaFeaturesPage /></ProtectedRoute>} />
+                <Route path="/trips" element={<ProtectedRoute><TripsPage /></ProtectedRoute>} />
+                <Route path="/trips/:id" element={<ProtectedRoute><TripPage /></ProtectedRoute>} />
                 <Route path="/menu/appearance" element={<ProtectedRoute><AppearancePage /></ProtectedRoute>} />
                 <Route path="/savings/this-month" element={<ProtectedRoute><SavingsThisMonth /></ProtectedRoute>} />
                 <Route path="/savings/all-time" element={<ProtectedRoute><SavingsAllTime /></ProtectedRoute>} />
@@ -112,6 +119,7 @@ const App = () => (
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </TooltipProvider>
+            </BetaFeaturesProvider>
           </MonthYearProvider>
         </CurrencyProvider>
         </AppLock>
