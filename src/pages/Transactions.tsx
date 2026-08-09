@@ -28,7 +28,9 @@ const TransactionsPage = () => {
   const { data: outgoingRows } = useOutgoing(month, year);
   const { data: incomingRows } = useIncoming(month, year);
   const { formatAmount } = useCurrency();
+  const { features } = useBetaFeatures();
   const [scanOpen, setScanOpen] = useState(false);
+
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMethod, setFilterMethod] = useState('all');
   const [filterDateFrom, setFilterDateFrom] = useState('');
