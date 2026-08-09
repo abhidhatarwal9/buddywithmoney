@@ -4,7 +4,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 const btnBase =
-  'h-14 rounded-2xl text-lg font-semibold transition-all duration-150 active:scale-90 shadow-sm select-none flex items-center justify-center';
+  'h-16 rounded-2xl text-2xl font-semibold transition-all duration-150 active:scale-90 shadow-sm select-none flex items-center justify-center';
 
 export default function FloatingCalculator() {
   const [open, setOpen] = useState(false);
@@ -51,8 +51,8 @@ export default function FloatingCalculator() {
   const op = 'bg-primary/12 text-primary hover:bg-primary/20';
 
   const keys: { label: React.ReactNode; onClick: () => void; className?: string }[] = [
-    { label: 'AC', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-base' },
-    { label: <Delete className="w-5 h-5" />, onClick: back, className: 'bg-muted/70 hover:bg-muted' },
+    { label: 'AC', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-xl' },
+    { label: <Delete className="w-6 h-6" />, onClick: back, className: 'bg-muted/70 hover:bg-muted' },
     { label: '%', onClick: () => append('%'), className: op },
     { label: '÷', onClick: () => append('/'), className: op },
     { label: '7', onClick: () => append('7'), className: num },
@@ -89,7 +89,7 @@ export default function FloatingCalculator() {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm rounded-[28px] p-4 border-border/50 bg-card/95 backdrop-blur-2xl shadow-2xl">
+        <DialogContent className="max-w-sm rounded-[28px] p-4 border-border/50 bg-card/95 backdrop-blur-2xl shadow-2xl [&>button.absolute]:hidden">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-primary/12 flex items-center justify-center">
@@ -100,26 +100,27 @@ export default function FloatingCalculator() {
             <button
               onClick={() => setOpen(false)}
               aria-label="Close calculator"
-              className="w-9 h-9 rounded-full bg-muted/70 hover:bg-rose-500/15 hover:text-rose-500 flex items-center justify-center transition-all active:scale-90"
+              className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-lg shadow-rose-500/30 flex items-center justify-center transition-all active:scale-90 hover:brightness-110"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-br from-muted/60 to-muted/20 border border-border/40 p-4 mb-3 min-h-[110px] flex flex-col justify-end overflow-hidden">
+          <div className="rounded-3xl bg-gradient-to-br from-muted/60 to-muted/20 border border-border/40 p-4 mb-3 min-h-[140px] flex flex-col justify-end overflow-hidden">
             {history.length > 0 && (
-              <p className="text-right text-[10px] text-muted-foreground/70 truncate mb-1">{history[0]}</p>
+              <p className="text-right text-xs text-muted-foreground/70 truncate mb-1">{history[0]}</p>
             )}
-            <p className="text-right text-xs text-muted-foreground truncate">{expr || '0'}</p>
+            <p className="text-right text-2xl font-semibold text-muted-foreground truncate">{expr || '0'}</p>
             <p
               className={cn(
-                'text-right text-4xl font-bold truncate transition-all duration-200',
+                'text-right text-5xl font-extrabold truncate transition-all duration-200 leading-tight',
                 flash ? 'scale-105 text-primary' : 'scale-100',
               )}
             >
               {result || '\u00A0'}
             </p>
           </div>
+
 
           <div className="grid grid-cols-4 gap-2">
             {keys.map((k, i) => (

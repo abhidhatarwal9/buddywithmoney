@@ -8,10 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import DatePickerField from '@/components/DatePickerField';
-import { ArrowLeft, Plus, Trash2, Users, MapPin, CheckCheck } from 'lucide-react';
-import type { Trip } from './TripPage';
+import { ArrowLeft, Plus, Trash2, Users, CheckCheck } from 'lucide-react';
 
 type SplitEntry = {
   id: string;
@@ -27,14 +25,12 @@ type SplitEntry = {
 
 const KEY_PREFIX = 'bwm_splits_';
 const SYNC_KEY = 'bwm_splits_synced';
-const TRIPS_KEY = (uid: string) => `bwm_trips_${uid}`;
 
 function loadAll(userId: string): SplitEntry[] {
   try { const raw = localStorage.getItem(KEY_PREFIX + userId); return raw ? JSON.parse(raw) : []; } catch { return []; }
 }
 function saveAll(userId: string, entries: SplitEntry[]) { try { localStorage.setItem(KEY_PREFIX + userId, JSON.stringify(entries)); } catch {} }
-function loadTrips(uid: string): Trip[] { try { return JSON.parse(localStorage.getItem(TRIPS_KEY(uid)) || '[]'); } catch { return []; } }
-function saveTrips(uid: string, t: Trip[]) { localStorage.setItem(TRIPS_KEY(uid), JSON.stringify(t)); }
+
 
 export default function Splits() {
   const nav = useNavigate();
@@ -44,17 +40,16 @@ export default function Splits() {
   const uid = user?.id || 'anon';
 
   const [entries, setEntries] = useState<SplitEntry[]>(() => loadAll(uid));
-  const [trips, setTrips] = useState<Trip[]>(() => loadTrips(uid));
   const [synced, setSynced] = useState<boolean>(() => localStorage.getItem(SYNC_KEY) === '1');
-  useEffect(() => { setEntries(loadAll(uid)); setTrips(loadTrips(uid)); }, [uid]);
+  useEffect(() => { setEntries(loadAll(uid)); }, [uid]);
   useEffect(() => { saveAll(uid, entries); }, [uid, entries]);
-  useEffect(() => { saveTrips(uid, trips); }, [uid, trips]);
+
   const toggleSync = (v: boolean) => { setSynced(v); localStorage.setItem(SYNC_KEY, v ? '1' : '0'); };
 
   const today = new Date().toISOString().split('T')[0];
   const [form, setForm] = useState({ friend: '', direction: 'owes_me' as 'owes_me' | 'i_owe', amount: '', date: today, note: '' });
-  const [tripOpen, setTripOpen] = useState(false);
-  const [tripForm, setTripForm] = useState({ name: '', people: '' });
+
+
 
   const visible = useMemo(() => {
     if (synced) return entries;
@@ -94,17 +89,8 @@ export default function Splits() {
   const removeEntry = (id: string) => setEntries(prev => prev.filter(e => e.id !== id));
   const settleFriend = (friend: string) => setEntries(prev => prev.map(e => e.friend === friend ? { ...e, settled: true } : e));
 
-  const createTrip = () => {
-    const people = tripForm.people.split(',').map(s => s.trim()).filter(Boolean);
-    if (!tripForm.name.trim() || people.length < 2) return;
-    const t: Trip = { id: crypto.randomUUID(), name: tripForm.name.trim(), participants: people, expenses: [], createdAt: new Date().toISOString() };
-    setTrips(prev => [t, ...prev]);
-    setTripOpen(false);
-    setTripForm({ name: '', people: '' });
-    nav(`/splits/trip/${t.id}`);
-  };
 
-  const removeTrip = (id: string) => setTrips(prev => prev.filter(t => t.id !== id));
+
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -142,25 +128,8 @@ export default function Splits() {
           </CardContent>
         </Card>
 
-        {/* Trips */}
-        <Card className="border-0 shadow-sm rounded-2xl">
-          <CardContent className="p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-bold flex items-center gap-2"><MapPin className="w-4 h-4 text-cyan-500" /> Trips</p>
-              <Button size="sm" className="h-8 rounded-xl gap-1 text-xs" onClick={() => setTripOpen(true)}><Plus className="w-3.5 h-3.5" /> New Trip</Button>
-            </div>
-            {trips.length === 0 && <p className="text-[11px] text-muted-foreground text-center py-2">No trips yet</p>}
-            {trips.map(t => (
-              <div key={t.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted/40">
-                <button className="flex-1 text-left min-w-0" onClick={() => nav(`/splits/trip/${t.id}`)}>
-                  <p className="text-sm font-semibold truncate">{t.name}</p>
-                  <p className="text-[10px] text-muted-foreground">{t.participants.length} people · {t.expenses.length} expenses</p>
-                </button>
-                <button onClick={() => removeTrip(t.id)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+
+
 
         {/* Add entry */}
         <Card className="border-0 shadow-sm rounded-2xl">
@@ -226,16 +195,6 @@ export default function Splits() {
         })}
       </div>
 
-      <Dialog open={tripOpen} onOpenChange={setTripOpen}>
-        <DialogContent className="max-w-sm rounded-2xl">
-          <DialogHeader><DialogTitle>New Trip</DialogTitle></DialogHeader>
-          <div className="space-y-2">
-            <Input placeholder="Trip name" value={tripForm.name} onChange={e => setTripForm(f => ({ ...f, name: e.target.value }))} className="h-10" />
-            <Input placeholder="Participants (comma separated)" value={tripForm.people} onChange={e => setTripForm(f => ({ ...f, people: e.target.value }))} className="h-10" />
-            <Button onClick={createTrip} className="w-full h-10 rounded-xl">Create Trip</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

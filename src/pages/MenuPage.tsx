@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
-  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock,
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock, FlaskConical,
 } from 'lucide-react';
 import AppLockDialog from '@/components/AppLockDialog';
 import { Switch } from '@/components/ui/switch';
@@ -16,6 +16,7 @@ import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualBy
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { exportAllToExcel, exportAllToPDF } from '@/lib/exportToExcel';
 import { useCustomLedgers, isEmiLedger } from '@/hooks/useCustomLedgers';
+import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -42,6 +43,7 @@ export default function MenuPage() {
   const [lockOpen, setLockOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const badgesHook = useBadges();
+  const { features } = useBetaFeatures();
 
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
   const budget = useSalaryBudget(month, year);
@@ -112,7 +114,7 @@ export default function MenuPage() {
     <DetailPageShell title="Menu" closeTo="/">
       <div className="space-y-2.5">
         <Row icon={User} label="Profile" onClick={() => nav('/profile')} />
-        <Row icon={Users} label="Friends" onClick={() => nav('/friends')} />
+        {features.friends && <Row icon={Users} label="Friends" onClick={() => nav('/friends')} />}
         <Row icon={Award} label="Badges" onClick={() => setBadgesOpen(true)} />
         <Row icon={Globe} label={`Currency (${currency.code})`} onClick={() => setCurrencyOpen(v => !v)} />
         {currencyOpen && (
@@ -125,6 +127,7 @@ export default function MenuPage() {
             ))}
           </div>
         )}
+        <Row icon={FlaskConical} label="Beta Features" onClick={() => nav('/menu/beta')} />
         <Row icon={Palette} label="Appearance" onClick={() => nav('/menu/appearance')} />
         <Row icon={Lock} label="App Lock" onClick={() => setLockOpen(true)} />
         <div className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-card border border-border/40">

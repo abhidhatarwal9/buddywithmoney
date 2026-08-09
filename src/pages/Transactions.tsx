@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles, Share2 } from 'lucide-react';
+import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles, MapPin } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DatePickerField from '@/components/DatePickerField';
+import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
+
 
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
 
@@ -26,7 +28,9 @@ const TransactionsPage = () => {
   const { data: outgoingRows } = useOutgoing(month, year);
   const { data: incomingRows } = useIncoming(month, year);
   const { formatAmount } = useCurrency();
+  const { features } = useBetaFeatures();
   const [scanOpen, setScanOpen] = useState(false);
+
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterMethod, setFilterMethod] = useState('all');
   const [filterDateFrom, setFilterDateFrom] = useState('');
@@ -91,49 +95,57 @@ const TransactionsPage = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={`grid ${features.scanReceipt ? 'grid-cols-2' : 'grid-cols-1'} gap-3`}>
         <Button onClick={() => nav('/transactions/new')} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
           <Plus className="w-6 h-6" />
           <span className="text-xs font-semibold">Add Transaction</span>
         </Button>
-        <Button onClick={() => nav('/transactions/scan')} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
-          <Camera className="w-6 h-6" />
-          <span className="text-xs font-semibold">Scan Receipt</span>
-        </Button>
+        {features.scanReceipt && (
+          <Button onClick={() => nav('/transactions/scan')} className="h-16 flex-col gap-1.5 bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-2xl shadow-lg transition-all duration-300 active:scale-95">
+            <Camera className="w-6 h-6" />
+            <span className="text-xs font-semibold">Scan Receipt</span>
+          </Button>
+        )}
       </div>
 
-      <button onClick={() => nav('/splits')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-cyan-500/15 via-blue-500/15 to-indigo-500/15 active:scale-[0.98] transition flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow"><Users className="w-5 h-5 text-white" /></div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold">Split Records</p>
-          <p className="text-[11px] text-muted-foreground">Track who owes whom · kept separate from dashboard</p>
-        </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-      </button>
+      {features.splitRecords && (
+        <button onClick={() => nav('/splits')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-cyan-500/15 via-blue-500/15 to-indigo-500/15 active:scale-[0.98] transition flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow"><Users className="w-5 h-5 text-white" /></div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold">Split Records</p>
+            <p className="text-[11px] text-muted-foreground">Track who owes whom · kept separate from dashboard</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </button>
+      )}
 
-      <UnsettledCount />
+      {features.trips && (
+        <button onClick={() => nav('/trips')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-teal-500/15 via-emerald-500/15 to-cyan-500/15 active:scale-[0.98] transition flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-600 flex items-center justify-center shadow"><MapPin className="w-5 h-5 text-white" /></div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold">Trips</p>
+            <p className="text-[11px] text-muted-foreground">Group trip ledger · expenses, splits & settlements</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </button>
+      )}
 
-      <button onClick={() => nav('/share-receive')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-violet-500/15 to-purple-500/15 active:scale-[0.98] transition flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow">
-          <Sparkles className="w-5 h-5 text-white" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold">Paste &amp; Parse</p>
-          <p className="text-[11px] text-muted-foreground">Paste a bank SMS / UPI text — AI adds it as unsettled</p>
-        </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-      </button>
+      {features.unsettledInbox && <UnsettledCount />}
 
-      <button onClick={() => nav('/share-setup')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-cyan-500/15 to-blue-500/15 active:scale-[0.98] transition flex items-center gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow">
-          <Share2 className="w-5 h-5 text-white" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-bold">Set up Sharing</p>
-          <p className="text-[11px] text-muted-foreground">iPhone Shortcut &amp; Android share sheet — one-time setup</p>
-        </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
-      </button>
+      {features.pasteParse && (
+        <button onClick={() => nav('/share-receive')} className="w-full text-left rounded-2xl border-0 shadow-md p-4 bg-gradient-to-br from-violet-500/15 to-purple-500/15 active:scale-[0.98] transition flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow">
+            <Sparkles className="w-5 h-5 text-white" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-bold">Paste &amp; Parse</p>
+            <p className="text-[11px] text-muted-foreground">Paste a bank SMS / UPI text — AI adds it as unsettled</p>
+          </div>
+          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+        </button>
+      )}
+
+
 
 
 
