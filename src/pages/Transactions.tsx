@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles, Share2 } from 'lucide-react';
+import { Plus, Filter, Camera, Receipt, Users, ChevronRight, Inbox, Sparkles, MapPin } from 'lucide-react';
 import ReceiptScanner from '@/components/ReceiptScanner';
 import DatePickerField from '@/components/DatePickerField';
+import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
+
 
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer'];
 
