@@ -44,11 +44,10 @@ export default function Splits() {
   const uid = user?.id || 'anon';
 
   const [entries, setEntries] = useState<SplitEntry[]>(() => loadAll(uid));
-  const [trips, setTrips] = useState<Trip[]>(() => loadTrips(uid));
   const [synced, setSynced] = useState<boolean>(() => localStorage.getItem(SYNC_KEY) === '1');
-  useEffect(() => { setEntries(loadAll(uid)); setTrips(loadTrips(uid)); }, [uid]);
+  useEffect(() => { setEntries(loadAll(uid)); }, [uid]);
   useEffect(() => { saveAll(uid, entries); }, [uid, entries]);
-  useEffect(() => { saveTrips(uid, trips); }, [uid, trips]);
+
   const toggleSync = (v: boolean) => { setSynced(v); localStorage.setItem(SYNC_KEY, v ? '1' : '0'); };
 
   const today = new Date().toISOString().split('T')[0];
