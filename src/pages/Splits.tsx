@@ -53,8 +53,8 @@ export default function Splits() {
 
   const today = new Date().toISOString().split('T')[0];
   const [form, setForm] = useState({ friend: '', direction: 'owes_me' as 'owes_me' | 'i_owe', amount: '', date: today, note: '' });
-  const [tripOpen, setTripOpen] = useState(false);
-  const [tripForm, setTripForm] = useState({ name: '', people: '' });
+
+
 
   const visible = useMemo(() => {
     if (synced) return entries;
