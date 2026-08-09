@@ -142,25 +142,8 @@ export default function Splits() {
           </CardContent>
         </Card>
 
-        {/* Trips */}
-        <Card className="border-0 shadow-sm rounded-2xl">
-          <CardContent className="p-3 space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-bold flex items-center gap-2"><MapPin className="w-4 h-4 text-cyan-500" /> Trips</p>
-              <Button size="sm" className="h-8 rounded-xl gap-1 text-xs" onClick={() => setTripOpen(true)}><Plus className="w-3.5 h-3.5" /> New Trip</Button>
-            </div>
-            {trips.length === 0 && <p className="text-[11px] text-muted-foreground text-center py-2">No trips yet</p>}
-            {trips.map(t => (
-              <div key={t.id} className="flex items-center gap-2 px-3 py-2 rounded-xl bg-muted/40">
-                <button className="flex-1 text-left min-w-0" onClick={() => nav(`/splits/trip/${t.id}`)}>
-                  <p className="text-sm font-semibold truncate">{t.name}</p>
-                  <p className="text-[10px] text-muted-foreground">{t.participants.length} people · {t.expenses.length} expenses</p>
-                </button>
-                <button onClick={() => removeTrip(t.id)} className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10"><Trash2 className="w-4 h-4" /></button>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
+
+
 
         {/* Add entry */}
         <Card className="border-0 shadow-sm rounded-2xl">
