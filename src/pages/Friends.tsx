@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBadges } from '@/hooks/useBadges';
 import DetailPageShell from '@/components/DetailPageShell';
+import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -106,14 +107,14 @@ export default function FriendsPage() {
   return (
     <DetailPageShell title="Friends" closeTo="/menu">
       <div className="space-y-3">
-        <button onClick={() => nav('/friends/activity')} className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-br from-cyan-500/15 via-blue-500/15 to-indigo-500/15 border border-border/40 active:scale-[0.98] transition">
+        {features.friendsActivity && <button onClick={() => nav('/friends/activity')} className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-br from-cyan-500/15 via-blue-500/15 to-indigo-500/15 border border-border/40 active:scale-[0.98] transition">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white text-sm font-bold">✨</div>
           <div className="flex-1 text-left">
             <p className="text-sm font-semibold">Friends Activity</p>
             <p className="text-[10px] text-muted-foreground">Recent badges, trips & last-seen</p>
           </div>
           <span className="text-muted-foreground">›</span>
-        </button>
+        </button>}
         <Card className="border-0 shadow-sm rounded-2xl">
           <CardContent className="p-3 space-y-2">
             <div className="relative">
