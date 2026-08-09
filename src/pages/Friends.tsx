@@ -19,6 +19,8 @@ type Friendship = { id: string; requester_id: string; addressee_id: string; stat
 
 export default function FriendsPage() {
   const nav = useNavigate();
+  const { features } = useBetaFeatures();
+
   const { user } = useAuth();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
