@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PiggyBank, Plus, Minus, Pencil, Trash2, History, Save, X } from 'lucide-react';
 import DatePickerField from '@/components/DatePickerField';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -77,9 +78,13 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
+  const { enabled: cvEnabled, rate: cvRate, project } = useCurrentValue();
   const thisMonth = useMemo(() =>
-    (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => s + Number(e.amount_invested), 0),
-    [entries, month, year]);
+    (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => {
+      const amt = Number(e.amount_invested);
+      return s + (cvEnabled && amt >= 0 ? project(amt, e.month, e.year) : amt);
+    }, 0),
+    [entries, month, year, cvEnabled, project]);
 
   const resetForm = () => {
     setForm({ type: 'SIP', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] });
@@ -136,6 +141,7 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
           <div className="text-center py-2">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Saved This Month</p>
             <p className={`text-3xl font-extrabold bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent mt-1`}>{formatAmount(thisMonth)}</p>
+            {cvEnabled && <p className="text-[11px] text-fuchsia-500 mt-1 font-medium">Current value at {cvRate}% p.a.</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">

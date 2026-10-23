@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
 import { BetaFeaturesProvider } from "@/contexts/BetaFeaturesContext";
+import { CurrentValueProvider } from "@/contexts/CurrentValueContext";
 import BetaFeaturesPage from "@/pages/BetaFeatures";
 import TripsPage from "@/pages/Trips";
 import "@/contexts/AppearanceContext";
@@ -67,8 +68,9 @@ const App = () => (
       <AuthProvider>
         <AppLock>
         <WelcomeSplash />
-        <CurrencyProvider>
+          <CurrencyProvider>
           <MonthYearProvider>
+            <CurrentValueProvider>
             <BetaFeaturesProvider>
             <TooltipProvider>
               <Toaster />
@@ -120,6 +122,7 @@ const App = () => (
               </Routes>
             </TooltipProvider>
             </BetaFeaturesProvider>
+            </CurrentValueProvider>
           </MonthYearProvider>
         </CurrencyProvider>
         </AppLock>
