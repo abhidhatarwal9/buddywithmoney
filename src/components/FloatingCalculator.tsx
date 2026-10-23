@@ -1,10 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calculator as CalcIcon, X, Delete } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 
 const btnBase =
-  'h-16 rounded-2xl text-2xl font-semibold transition-all duration-150 active:scale-90 shadow-sm select-none flex items-center justify-center';
+  'relative h-[72px] sm:h-[76px] rounded-2xl text-[1.75rem] font-semibold transition-all duration-100 ease-out active:scale-95 shadow-sm select-none flex items-center justify-center touch-manipulation';
+
+// Small desktop-only keyboard hint badge shown in a key's corner
+const kbdHint =
+  'hidden [@media(pointer:fine)]:block absolute top-1.5 right-2 text-[10px] font-mono font-normal text-muted-foreground/80 leading-none';
+
+interface Key {
+  label: React.ReactNode;
+  aria: string;
+  onClick: () => void;
+  className?: string;
+  hint?: string;
+  hintLabel?: string;
+}
 
 export default function FloatingCalculator() {
   const [open, setOpen] = useState(false);
@@ -12,6 +25,20 @@ export default function FloatingCalculator() {
   const [result, setResult] = useState('');
   const [flash, setFlash] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
+  const [pressed, setPressed] = useState<number | null>(null);
+  const pressTimer = useRef<number | undefined>(undefined);
+
+  const buzz = () => {
+    try { navigator.vibrate?.(8); } catch { /* ignore */ }
+  };
+
+  const press = (k: Key, i: number) => {
+    buzz();
+    setPressed(i);
+    window.clearTimeout(pressTimer.current);
+    pressTimer.current = window.setTimeout(() => setPressed(null), 120);
+    k.onClick();
+  };
 
   const append = (v: string) => setExpr(e => (e + v).slice(0, 40));
   const clear = () => { setExpr(''); setResult(''); };
@@ -37,10 +64,23 @@ export default function FloatingCalculator() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (/^[0-9+\-*/.()%]$/.test(e.key)) append(e.key);
-      else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); evaluate(); }
-      else if (e.key === 'Backspace') back();
-      else if (e.key === 'Escape') setOpen(false);
+      if (/^[0-9+\-*/.()%]$/.test(e.key)) {
+        append(e.key);
+        buzz();
+      } else if (e.key === 'Enter' || e.key === '=') {
+        e.preventDefault();
+        evaluate();
+        setPressed(18);
+        buzz();
+        setTimeout(() => setPressed(null), 120);
+      } else if (e.key === 'Backspace') {
+        back();
+        buzz();
+        setPressed(1);
+        setTimeout(() => setPressed(null), 120);
+      } else if (e.key === 'Escape') {
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -50,29 +90,32 @@ export default function FloatingCalculator() {
   const num = 'bg-card/80 border border-border/60 hover:bg-muted/60 backdrop-blur';
   const op = 'bg-primary/12 text-primary hover:bg-primary/20';
 
-  const keys: { label: React.ReactNode; onClick: () => void; className?: string }[] = [
-    { label: 'AC', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-xl' },
-    { label: <Delete className="w-6 h-6" />, onClick: back, className: 'bg-muted/70 hover:bg-muted' },
-    { label: '%', onClick: () => append('%'), className: op },
-    { label: '÷', onClick: () => append('/'), className: op },
-    { label: '7', onClick: () => append('7'), className: num },
-    { label: '8', onClick: () => append('8'), className: num },
-    { label: '9', onClick: () => append('9'), className: num },
-    { label: '×', onClick: () => append('*'), className: op },
-    { label: '4', onClick: () => append('4'), className: num },
-    { label: '5', onClick: () => append('5'), className: num },
-    { label: '6', onClick: () => append('6'), className: num },
-    { label: '−', onClick: () => append('-'), className: op },
-    { label: '1', onClick: () => append('1'), className: num },
-    { label: '2', onClick: () => append('2'), className: num },
-    { label: '3', onClick: () => append('3'), className: num },
-    { label: '+', onClick: () => append('+'), className: op },
-    { label: '0', onClick: () => append('0'), className: cn(num, 'col-span-2') },
-    { label: '.', onClick: () => append('.'), className: num },
+  const keys: Key[] = [
+    { label: 'AC', aria: 'Clear all', onClick: clear, className: 'bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 text-2xl' },
+    { label: <Delete className="w-7 h-7" strokeWidth={2.25} />, aria: 'Backspace', onClick: back, className: 'bg-muted/70 hover:bg-muted', hint: '⌫' },
+    { label: '%', aria: 'Percent', onClick: () => append('%'), className: op, hint: '%' },
+    { label: '÷', aria: 'Divide', onClick: () => append('/'), className: op, hint: '/' },
+    { label: '7', aria: 'Seven', onClick: () => append('7'), className: num },
+    { label: '8', aria: 'Eight', onClick: () => append('8'), className: num },
+    { label: '9', aria: 'Nine', onClick: () => append('9'), className: num },
+    { label: '×', aria: 'Multiply', onClick: () => append('*'), className: op, hint: '*' },
+    { label: '4', aria: 'Four', onClick: () => append('4'), className: num },
+    { label: '5', aria: 'Five', onClick: () => append('5'), className: num },
+    { label: '6', aria: 'Six', onClick: () => append('6'), className: num },
+    { label: '−', aria: 'Subtract', onClick: () => append('-'), className: op, hint: '-' },
+    { label: '1', aria: 'One', onClick: () => append('1'), className: num },
+    { label: '2', aria: 'Two', onClick: () => append('2'), className: num },
+    { label: '3', aria: 'Three', onClick: () => append('3'), className: num },
+    { label: '+', aria: 'Add', onClick: () => append('+'), className: op, hint: '+' },
+    { label: '0', aria: 'Zero', onClick: () => append('0'), className: cn(num, 'col-span-2') },
+    { label: '.', aria: 'Decimal point', onClick: () => append('.'), className: num, hint: '.' },
     {
       label: '=',
+      aria: 'Equals',
       onClick: evaluate,
-      className: 'bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/30',
+      className: 'bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-lg shadow-primary/30 text-3xl',
+      hint: 'Enter',
+      hintLabel: 'text-primary-foreground/80',
     },
   ];
 
@@ -89,7 +132,10 @@ export default function FloatingCalculator() {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-sm rounded-[28px] p-4 border-border/50 bg-card/95 backdrop-blur-2xl shadow-2xl [&>button.absolute]:hidden">
+        <DialogContent
+          className="max-w-sm rounded-[28px] p-4 border-border/50 bg-card/95 backdrop-blur-2xl shadow-2xl [&>button.absolute]:hidden"
+          aria-describedby={undefined}
+        >
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-primary/12 flex items-center justify-center">
@@ -100,18 +146,24 @@ export default function FloatingCalculator() {
             <button
               onClick={() => setOpen(false)}
               aria-label="Close calculator"
-              className="w-10 h-10 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-lg shadow-rose-500/30 flex items-center justify-center transition-all active:scale-90 hover:brightness-110"
+              className="w-10 h-10 min-w-11 min-h-11 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-lg shadow-rose-500/30 flex items-center justify-center transition-all active:scale-90 hover:brightness-110"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="rounded-3xl bg-gradient-to-br from-muted/60 to-muted/20 border border-border/40 p-4 mb-3 min-h-[140px] flex flex-col justify-end overflow-hidden">
+          <div
+            className="rounded-3xl bg-gradient-to-br from-muted/60 to-muted/20 border border-border/40 p-4 mb-3 min-h-[140px] flex flex-col justify-end overflow-hidden"
+            role="status"
+            aria-label="Calculator display"
+          >
             {history.length > 0 && (
-              <p className="text-right text-xs text-muted-foreground/70 truncate mb-1">{history[0]}</p>
+              <p className="text-right text-xs text-muted-foreground/70 truncate mb-1" aria-label="Last calculation">{history[0]}</p>
             )}
-            <p className="text-right text-2xl font-semibold text-muted-foreground truncate">{expr || '0'}</p>
+            <p className="text-right text-2xl font-semibold text-muted-foreground truncate" aria-label="Expression">{expr || '0'}</p>
             <p
+              aria-live="polite"
+              aria-label="Result"
               className={cn(
                 'text-right text-5xl font-extrabold truncate transition-all duration-200 leading-tight',
                 flash ? 'scale-105 text-primary' : 'scale-100',
@@ -121,19 +173,25 @@ export default function FloatingCalculator() {
             </p>
           </div>
 
-
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2.5" role="group" aria-label="Keypad">
             {keys.map((k, i) => (
               <button
                 key={i}
-                onClick={k.onClick}
-                className={cn(btnBase, k.className)}
+                aria-label={k.aria}
+                onPointerDown={(e) => { e.preventDefault(); press(k, i); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(k, i); } }}
+                className={cn(btnBase, k.className, pressed === i && 'scale-95 brightness-110')}
                 style={{ animation: `fade-in 0.25s ease-out ${i * 12}ms both` }}
               >
+                {k.hint && <span className={cn(kbdHint, k.hintLabel)}>{k.hint}</span>}
                 {k.label}
               </button>
             ))}
           </div>
+
+          <p className="hidden [@media(pointer:fine)]:block text-center text-[11px] text-muted-foreground mt-3">
+            Keyboard: type numbers · <span className="font-mono">Enter</span> equals · <span className="font-mono">⌫</span> delete · <span className="font-mono">Esc</span> close
+          </p>
         </DialogContent>
       </Dialog>
     </>
