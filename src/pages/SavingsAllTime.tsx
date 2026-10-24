@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import DetailPageShell from '@/components/DetailPageShell';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -25,7 +26,7 @@ export default function SavingsAllTime() {
   return (
     <DetailPageShell title="All Time Savings" closeTo="/savings">
       <div className="rounded-2xl bg-gradient-to-br from-blue-500/10 to-violet-500/10 p-4 border border-border/40 text-center">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Grand Total Saved (All Months)</p>
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{enabled ? `Current Value (${rate}% p.a.)` : 'Grand Total Saved (All Months)'}</p>
         <p className="text-3xl font-bold text-blue-600 mt-1">{formatAmount(grand)}</p>
       </div>
       <div className="rounded-2xl bg-card border border-border/40 overflow-hidden">
