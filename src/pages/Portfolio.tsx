@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
+import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -23,17 +24,23 @@ export default function Portfolio() {
   const { formatAmount } = useCurrency();
   const { data: allSavings } = useAllSavings();
   const [scope, setScope] = useState<Scope>('all');
+  const { enabled, project } = useCurrentValue();
+  const val = (s: { amount_invested: number | string; month: number; year: number }) => {
+    const amt = Number(s.amount_invested);
+    return enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
+  };
+  const heroLabel = `${scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}${enabled ? ' · Current Value' : ''}`;
 
   const nonEf = useMemo(() => (allSavings || []).filter(s => s.type !== 'Emergency Fund'), [allSavings]);
   const scoped = useMemo(() => scope === 'this' ? nonEf.filter(s => s.month === month && s.year === year) : nonEf, [nonEf, scope, month, year]);
 
-  const total = scoped.reduce((s, r) => s + Number(r.amount_invested), 0);
+  const total = scoped.reduce((s, r) => s + val(r), 0);
 
   // Aggregations
   const byType: Record<string, number> = {};
-  scoped.forEach(s => { byType[s.type] = (byType[s.type] || 0) + Number(s.amount_invested); });
+  scoped.forEach(s => { byType[s.type] = (byType[s.type] || 0) + val(s); });
   const byName: Record<string, number> = {};
-  scoped.forEach(s => { byName[s.name] = (byName[s.name] || 0) + Number(s.amount_invested); });
+  scoped.forEach(s => { byName[s.name] = (byName[s.name] || 0) + val(s); });
 
   const pieByType = Object.entries(byType).filter(([, v]) => v !== 0).map(([name, value]) => ({ name, value }));
   const pieByName = Object.entries(byName).filter(([, v]) => v !== 0).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 8);
@@ -44,7 +51,7 @@ export default function Portfolio() {
     nonEf.forEach(s => {
       const k = `${s.year}-${String(s.month).padStart(2, '0')}`;
       if (!m[k]) m[k] = { k, year: s.year, month: s.month, total: 0 };
-      m[k].total += Number(s.amount_invested);
+      m[k].total += val(s);
     });
     return Object.values(m).sort((a, b) => (a.year - b.year) || (a.month - b.month));
   }, [nonEf]);
@@ -74,7 +81,7 @@ export default function Portfolio() {
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 flex items-center justify-center shadow"><Briefcase className="w-6 h-6 text-white" /></div>
               <div>
-                <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}</p>
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{heroLabel}</p>
                 <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">{formatAmount(total)}</p>
               </div>
             </div>
@@ -166,7 +173,7 @@ export default function Portfolio() {
                 ))}
                 <div className="flex items-center justify-between px-4 py-3 bg-violet-500/10 font-bold">
                   <span className="text-sm">Grand Total</span>
-                  <span className="text-sm text-violet-600">{formatAmount(nonEf.reduce((s, r) => s + Number(r.amount_invested), 0))}</span>
+                  <span className="text-sm text-violet-600">{formatAmount(nonEf.reduce((s, r) => s + val(r), 0))}</span>
                 </div>
               </div>
             </CardContent>
