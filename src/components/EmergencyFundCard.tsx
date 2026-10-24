@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Shield, Plus, Minus, Pencil, Trash2, History, Save, X } from 'lucide-react';
 import DatePickerField from '@/components/DatePickerField';
 import { useCurrency } from '@/contexts/CurrencyContext';
+import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -17,6 +18,7 @@ interface Props { month: number; year: number; }
 export default function EmergencyFundCard({ month, year }: Props) {
   const { user } = useAuth();
   const { formatAmount, currency } = useCurrency();
+  const { enabled: cvEnabled, project } = useCurrentValue();
   const qc = useQueryClient();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -72,7 +74,10 @@ export default function EmergencyFundCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
-  const total = useMemo(() => (entries || []).reduce((s, e) => s + Number(e.amount_invested), 0), [entries]);
+  const total = useMemo(() => (entries || []).reduce((s, e) => {
+    const amt = Number(e.amount_invested);
+    return s + (cvEnabled && amt >= 0 ? project(amt, e.month, e.year) : amt);
+  }, 0), [entries, cvEnabled, project]);
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => s + Number(e.amount_invested), 0),
     [entries, month, year]);
@@ -127,7 +132,7 @@ export default function EmergencyFundCard({ month, year }: Props) {
           </div>
 
           <div className="text-center py-2">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Current Balance</p>
+            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">{cvEnabled ? 'Current Value' : 'Current Balance'}</p>
             <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-blue-500 bg-clip-text text-transparent mt-1">{formatAmount(total)}</p>
             <p className="text-[11px] text-muted-foreground mt-1">This month: <span className={`font-semibold ${thisMonth >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{thisMonth >= 0 ? '+' : ''}{formatAmount(thisMonth)}</span></p>
           </div>
