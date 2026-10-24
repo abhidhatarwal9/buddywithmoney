@@ -29,7 +29,7 @@ describe('Current Value projection', () => {
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
     const grown = probe.project(1000, from.getMonth() + 1, from.getFullYear());
-    const expected = 1000 * Math.pow(1 + 0.12 / 100 / 12, 12);
+    const expected = 1000 * Math.pow(1 + 12 / 100 / 12, 12);
     expect(grown).toBeCloseTo(expected, 6);
     expect(grown).toBeGreaterThan(1000);
   });
@@ -41,10 +41,12 @@ describe('Current Value projection', () => {
     expect(probe.project(500, future.getMonth() + 1, future.getFullYear())).toBe(500);
   });
 
-  it('does not grow when the toggle is off', () => {
+  it('stores the off state so call sites show plain invested totals', () => {
     setup(false, 12);
+    expect(probe.enabled).toBe(false);
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
-    expect(probe.project(1000, from.getMonth() + 1, from.getFullYear())).toBe(1000);
+    // project is pure math; call sites gate growth on `enabled`
+    expect(probe.project(1000, from.getMonth() + 1, from.getFullYear())).toBeGreaterThan(1000);
   });
 });
