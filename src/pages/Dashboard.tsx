@@ -362,7 +362,7 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
         >
           <div className="flex items-center gap-2 mb-1">
             <div className="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center"><PiggyBank className="w-4 h-4 text-teal-500" /></div>
-            <p className="text-[11px] text-muted-foreground">{cv.enabled ? 'Investments · Current Value' : 'Investments'}</p>
+            <p className="text-[11px] text-muted-foreground">{cv.enabled || (allSavings.data || []).some(s => s.type !== 'Emergency Fund' && cv.getSetting(s.type).on) ? 'Investments · Current Value' : 'Investments'}</p>
           </div>
           <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Tap to view breakdown →</p>
