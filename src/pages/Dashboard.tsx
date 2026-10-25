@@ -164,9 +164,9 @@ const Dashboard = () => {
   const moneyCanSpend = remainingBalance - totalVariance;
 
   const cv = useCurrentValue();
-  const projectAmt = (r: { amount_invested: number | string; month: number; year: number }) => {
+  const projectAmt = (r: { amount_invested: number | string; month: number; year: number; type?: string }) => {
     const amt = Number(r.amount_invested);
-    return cv.enabled && amt >= 0 ? cv.project(amt, r.month, r.year) : amt;
+    return cv.getSetting(r.type).on && amt >= 0 ? cv.project(amt, r.month, r.year, r.type) : amt;
   };
 
   const manualSavingsByType: Record<string, number> = {};
