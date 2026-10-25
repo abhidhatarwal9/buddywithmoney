@@ -6,7 +6,9 @@ import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
-import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3, Sparkles } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
@@ -24,14 +26,16 @@ export default function Portfolio() {
   const { formatAmount } = useCurrency();
   const { data: allSavings } = useAllSavings();
   const [scope, setScope] = useState<Scope>('all');
-  const { enabled, project } = useCurrentValue();
-  const val = (s: { amount_invested: number | string; month: number; year: number }) => {
+  const { enabled, getSetting, setCategoryEnabled, setCategoryRate, project } = useCurrentValue();
+  const val = (s: { amount_invested: number | string; month: number; year: number; type: string }) => {
     const amt = Number(s.amount_invested);
-    return enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
+    return getSetting(s.type).on && amt >= 0 ? project(amt, s.month, s.year, s.type) : amt;
   };
-  const heroLabel = `${scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}${enabled ? ' · Current Value' : ''}`;
 
   const nonEf = useMemo(() => (allSavings || []).filter(s => s.type !== 'Emergency Fund'), [allSavings]);
+  const categories = useMemo(() => Array.from(new Set(nonEf.map(s => s.type))).sort(), [nonEf]);
+  const anyCv = enabled || categories.some(c => getSetting(c).on);
+  const heroLabel = `${scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}${anyCv ? ' · Current Value' : ''}`;
   const scoped = useMemo(() => scope === 'this' ? nonEf.filter(s => s.month === month && s.year === year) : nonEf, [nonEf, scope, month, year]);
 
   const total = scoped.reduce((s, r) => s + val(r), 0);
@@ -87,6 +91,43 @@ export default function Portfolio() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Current Value per category */}
+        {categories.length > 0 && (
+          <Card className="border-0 shadow-sm rounded-2xl">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-2 mb-1"><Sparkles className="w-4 h-4 text-fuchsia-500" /><p className="text-sm font-semibold">Current Value</p></div>
+              <p className="text-[10px] text-muted-foreground mb-2">Grow each category to today at its own return rate</p>
+              <div className="space-y-2.5">
+                {categories.map(c => {
+                  const st = getSetting(c);
+                  return (
+                    <div key={c}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-foreground flex-1 min-w-0 truncate">{c}</span>
+                        <Switch checked={st.on} onCheckedChange={v => setCategoryEnabled(c, v)} aria-label={`Toggle current value for ${c}`} />
+                      </div>
+                      {st.on && (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Input
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            value={st.rate}
+                            onChange={e => setCategoryRate(c, Math.max(0, Number(e.target.value) || 0))}
+                            className="h-8 w-20 rounded-lg text-center text-xs"
+                            aria-label={`Annual return rate percent for ${c}`}
+                          />
+                          <span className="text-[10px] text-muted-foreground">% per year for {c}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Type cards */}
         <div className="grid grid-cols-2 gap-3">

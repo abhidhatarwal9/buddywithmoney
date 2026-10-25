@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAllSavings } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
@@ -64,7 +65,7 @@ export default function SavingsPage() {
           <div className="mt-4 flex items-end justify-between">
             <div>
               <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">{formatAmount(allTimeTotal)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1">{enabled ? `Current value · ${rate}% p.a. — tap for charts & breakdowns` : 'Tap to view charts & breakdowns'}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">{anyCv ? 'Current value · tap for charts & breakdowns' : 'Tap to view charts & breakdowns'}</p>
             </div>
             <TrendingUp className="w-6 h-6 text-fuchsia-500" />
           </div>
@@ -137,6 +138,38 @@ export default function SavingsPage() {
               aria-label="Annual return rate percent"
             />
             <span className="text-xs text-muted-foreground">% per year, compounded monthly</span>
+          </div>
+        )}
+        {categories.length > 0 && (
+          <div className="mt-4 pt-3 border-t border-border/40">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">Per category</p>
+            <div className="space-y-2.5">
+              {categories.map(c => {
+                const st = getSetting(c);
+                return (
+                  <div key={c}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-foreground flex-1 min-w-0 truncate">{c}</span>
+                      <Switch checked={st.on} onCheckedChange={v => setCategoryEnabled(c, v)} aria-label={`Toggle current value for ${c}`} className="scale-90" />
+                    </div>
+                    {st.on && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          value={st.rate}
+                          onChange={e => setCategoryRate(c, Math.max(0, Number(e.target.value) || 0))}
+                          className="h-8 w-20 rounded-lg text-center text-xs"
+                          aria-label={`Annual return rate percent for ${c}`}
+                        />
+                        <span className="text-[10px] text-muted-foreground">% per year for {c}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
