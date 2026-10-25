@@ -17,14 +17,22 @@ export default function SavingsPage() {
   const { data: allSavings } = useAllSavings();
   const { formatAmount } = useCurrency();
   const { features } = useBetaFeatures();
-  const { enabled, rate, setEnabled, setRate, project } = useCurrentValue();
+  const { enabled, rate, setEnabled, setRate, getSetting, setCategoryEnabled, setCategoryRate, project } = useCurrentValue();
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    (allSavings || []).forEach(s => { if (s.type !== 'Emergency Fund') set.add(s.type); });
+    return Array.from(set).sort();
+  }, [allSavings]);
 
   const allTimeTotal = (allSavings || [])
     .filter(s => s.type !== 'Emergency Fund')
     .reduce((s, r) => {
       const amt = Number(r.amount_invested);
-      return s + (enabled && amt >= 0 ? project(amt, r.month, r.year) : amt);
+      return s + (getSetting(r.type).on && amt >= 0 ? project(amt, r.month, r.year, r.type) : amt);
     }, 0);
+
+  const anyCv = enabled || categories.some(c => getSetting(c).on);
 
   return (
     <div className="space-y-4 animate-float-up">
