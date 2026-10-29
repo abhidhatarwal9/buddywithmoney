@@ -16,6 +16,36 @@ export interface Savings {
 
 export const SAVINGS_TYPES = ['PF', 'SIP', 'Stocks', 'Mutual Funds', 'FD', 'Crypto', 'Other'];
 
+// ---- Custom investment type categories -------------------------------------
+// When a user saves an entry under "Other" with a name, that name becomes its
+// own investment type category everywhere. The list of created types is kept
+// per device so the Type dropdown offers them again even after entries change.
+const CUSTOM_TYPES_KEY = 'bwm_custom_savings_types';
+
+export function getCustomSavingsTypes(): string[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TYPES_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((t: unknown) => typeof t === 'string' && t.trim()) : [];
+  } catch { return []; }
+}
+
+export function addCustomSavingsType(t: string) {
+  const name = t.trim();
+  if (!name || SAVINGS_TYPES.includes(name)) return;
+  const cur = getCustomSavingsTypes();
+  if (cur.includes(name)) return;
+  try { localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify([...cur, name])); } catch { /* ignore */ }
+}
+
+/** Type options for the add/edit form: defaults + custom types + types in use. */
+export function collectSavingsTypes(rows?: { type: string }[]): string[] {
+  const set = new Set(SAVINGS_TYPES);
+  getCustomSavingsTypes().forEach(t => set.add(t));
+  rows?.forEach(r => { if (r.type && r.type !== 'Emergency Fund') set.add(r.type); });
+  return [...set];
+}
+
 export function useSavings(month?: number, year?: number) {
   const { user } = useAuth();
   const queryClient = useQueryClient();

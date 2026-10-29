@@ -1,13 +1,13 @@
 import { useNavigate } from 'react-router-dom';
-import { useAllSavings } from '@/hooks/useSavings';
+import { useAllSavings, SAVINGS_TYPES, collectSavingsTypes } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
-import { Switch } from '@/components/ui/switch';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame, Sparkles } from 'lucide-react';
+import CurrentValueDropdown from '@/components/CurrentValueDropdown';
+import { useMemo } from 'react';
+import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame } from 'lucide-react';
 import EmergencyFundCard from '@/components/EmergencyFundCard';
 import ThisMonthSavedCard from '@/components/ThisMonthSavedCard';
 
@@ -17,22 +17,22 @@ export default function SavingsPage() {
   const { data: allSavings } = useAllSavings();
   const { formatAmount } = useCurrency();
   const { features } = useBetaFeatures();
-  const { enabled, rate, setEnabled, setRate, project } = useCurrentValue();
+  const { project, isAnyOn } = useCurrentValue();
+
+  const cvTypes = useMemo(() => [...collectSavingsTypes(allSavings), 'Emergency Fund'], [allSavings]);
 
   const allTimeTotal = (allSavings || [])
     .filter(s => s.type !== 'Emergency Fund')
-    .reduce((s, r) => {
-      const amt = Number(r.amount_invested);
-      return s + (enabled && amt >= 0 ? project(amt, r.month, r.year) : amt);
-    }, 0);
+    .reduce((s, r) => s + project(Number(r.amount_invested), r.month, r.year, r.type), 0);
 
   return (
     <div className="space-y-4 animate-float-up">
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <h1 className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-emerald-400 bg-clip-text text-transparent">Savings</h1>
           <Badge variant="secondary" className="text-[10px] mt-1">{label}</Badge>
         </div>
+        <CurrentValueDropdown types={cvTypes} />
       </div>
 
       {/* Portfolio big card */}
@@ -56,7 +56,7 @@ export default function SavingsPage() {
           <div className="mt-4 flex items-end justify-between">
             <div>
               <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">{formatAmount(allTimeTotal)}</p>
-              <p className="text-[10px] text-muted-foreground mt-1">{enabled ? `Current value · ${rate}% p.a. — tap for charts & breakdowns` : 'Tap to view charts & breakdowns'}</p>
+              <p className="text-[10px] text-muted-foreground mt-1">{isAnyOn(cvTypes) ? 'Current value · per-category rates — tap for charts & breakdowns' : 'Tap to view charts & breakdowns'}</p>
             </div>
             <TrendingUp className="w-6 h-6 text-fuchsia-500" />
           </div>
@@ -104,34 +104,6 @@ export default function SavingsPage() {
           </div>
         </button>
       )}
-
-      {/* Current Value toggle */}
-      <div className="rounded-2xl bg-card border border-border/40 p-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-fuchsia-500/15 flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-fuchsia-500" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold text-foreground">Current Value</p>
-            <p className="text-[11px] text-muted-foreground">Show savings grown to today at your return rate</p>
-          </div>
-          <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Toggle current value" />
-        </div>
-        {enabled && (
-          <div className="mt-3 flex items-center gap-2">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={rate}
-              onChange={e => setRate(Math.max(0, Number(e.target.value) || 0))}
-              className="h-10 w-24 rounded-xl text-center"
-              aria-label="Annual return rate percent"
-            />
-            <span className="text-xs text-muted-foreground">% per year, compounded monthly</span>
-          </div>
-        )}
-      </div>
 
       <ThisMonthSavedCard month={month} year={year} />
 

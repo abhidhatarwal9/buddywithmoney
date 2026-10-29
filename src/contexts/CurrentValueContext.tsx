@@ -1,32 +1,50 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
- * "Current Value" mode: when enabled, savings/investment totals are shown with
- * estimated returns grown from each entry's month/year at the user's return rate
- * (compounded monthly). Persisted per device.
+ * "Current Value" mode, per investment category: when a category is enabled,
+ * its savings/investment totals are shown with estimated returns grown from
+ * each entry's month/year at that category's return rate (compounded monthly).
+ * Persisted per device. A legacy global { enabled, rate } (previous single
+ * toggle) is honoured as the fallback for categories without an explicit
+ * per-category setting, so existing users keep their state.
  */
+export interface CatSetting { enabled: boolean; rate: number }
+
 interface CurrentValueCtx {
-  enabled: boolean;
-  rate: number;
-  setEnabled: (v: boolean) => void;
-  setRate: (v: number) => void;
-  /** Grow `amount` saved in `fromMonth`/`fromYear` to today at the return rate. */
-  project: (amount: number, fromMonth: number, fromYear: number) => number;
-  projectEntries: (entries: { amount_invested: number | string; month: number; year: number }[]) => number;
+  /** Setting for a category: explicit per-category value, else the legacy global. */
+  getCat: (type: string) => CatSetting;
+  setCat: (type: string, s: CatSetting) => void;
+  isOn: (type: string) => boolean;
+  isAnyOn: (types: string[]) => boolean;
+  /** Grow `amount` saved in `fromMonth`/`fromYear` for `type`. Handles the
+   *  enabled check and never grows withdrawals (negative amounts). */
+  project: (amount: number, fromMonth: number, fromYear: number, type: string) => number;
 }
 
 const Ctx = createContext<CurrentValueCtx | null>(null);
 const STORAGE_KEY = 'bwm_current_value';
+const DEFAULT_RATE = 10;
 
-function readStored(): { enabled: boolean; rate: number } {
+function readStored(): { cats: Record<string, CatSetting>; legacy: CatSetting } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      return { enabled: !!p.enabled, rate: Number(p.rate) > 0 ? Number(p.rate) : 10 };
+      const rate = Number(p.rate) > 0 ? Number(p.rate) : DEFAULT_RATE;
+      const legacy: CatSetting = { enabled: !!p.enabled, rate };
+      const cats: Record<string, CatSetting> = {};
+      if (p.cats && typeof p.cats === 'object') {
+        for (const [k, v] of Object.entries(p.cats as Record<string, unknown>)) {
+          const s = v as CatSetting;
+          if (s && typeof s === 'object') {
+            cats[k] = { enabled: !!s.enabled, rate: Number(s.rate) > 0 ? Number(s.rate) : rate };
+          }
+        }
+      }
+      return { cats, legacy };
     }
   } catch { /* ignore */ }
-  return { enabled: false, rate: 10 };
+  return { cats: {}, legacy: { enabled: false, rate: DEFAULT_RATE } };
 }
 
 export function CurrentValueProvider({ children }: { children: ReactNode }) {
@@ -36,26 +54,37 @@ export function CurrentValueProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(stored)); } catch { /* ignore */ }
   }, [stored]);
 
-  const setEnabled = useCallback((v: boolean) => setStored(s => ({ ...s, enabled: v })), []);
-  const setRate = useCallback((v: number) => setStored(s => ({ ...s, rate: v })), []);
+  const getCat = useCallback(
+    (type: string): CatSetting => stored.cats[type] ?? stored.legacy,
+    [stored],
+  );
 
-  const project = useCallback((amount: number, fromMonth: number, fromYear: number) => {
+  const setCat = useCallback((type: string, s: CatSetting) => {
+    setStored(prev => ({ ...prev, cats: { ...prev.cats, [type]: s } }));
+  }, []);
+
+  const project = useCallback((amount: number, fromMonth: number, fromYear: number, type: string) => {
+    if (!isFinite(amount) || amount < 0) return amount;
+    const cat = stored.cats[type] ?? stored.legacy;
+    if (!cat.enabled) return amount;
     const now = new Date();
     const months = (now.getFullYear() - fromYear) * 12 + (now.getMonth() + 1 - fromMonth);
-    if (!isFinite(amount)) return 0;
     if (months <= 0) return amount;
-    return amount * Math.pow(1 + stored.rate / 100 / 12, months);
-  }, [stored.rate]);
+    return amount * Math.pow(1 + cat.rate / 100 / 12, months);
+  }, [stored]);
 
-  const projectEntries = useCallback((entries: { amount_invested: number | string; month: number; year: number }[]) => {
-    return entries.reduce((s, e) => s + project(Number(e.amount_invested), e.month, e.year), 0);
-  }, [project]);
-
-  return (
-    <Ctx.Provider value={{ enabled: stored.enabled, rate: stored.rate, setEnabled, setRate, project, projectEntries }}>
-      {children}
-    </Ctx.Provider>
+  const isOn = useCallback((type: string) => (stored.cats[type] ?? stored.legacy).enabled, [stored]);
+  const isAnyOn = useCallback(
+    (types: string[]) => types.some(t => (stored.cats[t] ?? stored.legacy).enabled),
+    [stored],
   );
+
+  const value = useMemo(
+    () => ({ getCat, setCat, isOn, isAnyOn, project }),
+    [getCat, setCat, isOn, isAnyOn, project],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export function useCurrentValue(): CurrentValueCtx {
