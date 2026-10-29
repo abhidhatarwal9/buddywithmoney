@@ -9,7 +9,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export default function SavingsAllTime() {
   const { data } = useAllSavings();
   const { formatAmount } = useCurrency();
-  const { enabled, getSetting, project } = useCurrentValue();
+  const { enabled, rate, project } = useCurrentValue();
 
   const byMonth = useMemo(() => {
     const map: Record<string, { year: number; month: number; total: number; count: number }> = {};
@@ -17,20 +17,18 @@ export default function SavingsAllTime() {
       const k = `${s.year}-${String(s.month).padStart(2, '0')}`;
       if (!map[k]) map[k] = { year: s.year, month: s.month, total: 0, count: 0 };
       const amt = Number(s.amount_invested);
-      map[k].total += getSetting(s.type).on && amt >= 0 ? project(amt, s.month, s.year, s.type) : amt;
+      map[k].total += enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
       map[k].count += 1;
     });
     return Object.entries(map).map(([k, v]) => ({ k, ...v })).sort((a, b) => (b.year - a.year) || (b.month - a.month));
-  }, [data, getSetting, project]);
-
-  const anyCv = enabled || (data || []).some(s => s.type !== 'Emergency Fund' && getSetting(s.type).on);
+  }, [data, enabled, project]);
 
   const grand = byMonth.reduce((s, r) => s + r.total, 0);
 
   return (
     <DetailPageShell title="All Time Savings" closeTo="/savings">
       <div className="rounded-2xl bg-gradient-to-br from-blue-500/10 to-violet-500/10 p-4 border border-border/40 text-center">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{anyCv ? 'Current Value' : 'Grand Total Saved (All Months)'}</p>
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{enabled ? `Current Value (${rate}% p.a.)` : 'Grand Total Saved (All Months)'}</p>
         <p className="text-3xl font-bold text-blue-600 mt-1">{formatAmount(grand)}</p>
       </div>
       <div className="rounded-2xl bg-card border border-border/40 overflow-hidden">

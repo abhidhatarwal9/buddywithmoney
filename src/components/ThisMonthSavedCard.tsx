@@ -78,13 +78,13 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
-  const { enabled: cvEnabled, rate: cvRate, getSetting, project } = useCurrentValue();
+  const { enabled: cvEnabled, rate: cvRate, project } = useCurrentValue();
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => {
       const amt = Number(e.amount_invested);
-      return s + (getSetting(e.type).on && amt >= 0 ? project(amt, e.month, e.year, e.type) : amt);
+      return s + (cvEnabled && amt >= 0 ? project(amt, e.month, e.year) : amt);
     }, 0),
-    [entries, month, year, getSetting, project]);
+    [entries, month, year, cvEnabled, project]);
 
   const resetForm = () => {
     setForm({ type: 'SIP', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] });

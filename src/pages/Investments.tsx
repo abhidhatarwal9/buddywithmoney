@@ -18,21 +18,20 @@ const TYPE_COLORS: Record<string, string> = {
 export default function Investments() {
   const { data } = useAllSavings();
   const { formatAmount } = useCurrency();
-  const { enabled, getSetting, project } = useCurrentValue();
+  const { enabled, rate, project } = useCurrentValue();
 
   const byType = useMemo(() => {
     const map: Record<string, { type: string; total: number; count: number }> = {};
     (data || []).filter(s => s.type !== 'Emergency Fund').forEach(s => {
       if (!map[s.type]) map[s.type] = { type: s.type, total: 0, count: 0 };
       const amt = Number(s.amount_invested);
-      map[s.type].total += getSetting(s.type).on && amt >= 0 ? project(amt, s.month, s.year, s.type) : amt;
+      map[s.type].total += enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
       map[s.type].count += 1;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [data, getSetting, project]);
+  }, [data, enabled, project]);
 
   const grand = byType.reduce((s, r) => s + r.total, 0);
-  const anyCv = enabled || byType.some(r => getSetting(r.type).on);
 
   return (
     <DetailPageShell title="Investments" closeTo="/">
@@ -40,7 +39,7 @@ export default function Investments() {
         <div className="w-12 h-12 rounded-2xl bg-teal-500/20 flex items-center justify-center mx-auto mb-2">
           <PiggyBank className="w-6 h-6 text-teal-500" />
         </div>
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{anyCv ? 'Investments · Current Value' : 'Total Investments (All-Time)'}</p>
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{enabled ? `Investments · Current Value (${rate}% p.a.)` : 'Total Investments (All-Time)'}</p>
         <p className="text-3xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent mt-1">{formatAmount(grand)}</p>
         <p className="text-[11px] text-muted-foreground mt-1">{byType.length} categor{byType.length === 1 ? 'y' : 'ies'}</p>
       </div>
