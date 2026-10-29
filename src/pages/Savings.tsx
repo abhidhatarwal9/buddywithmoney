@@ -1,13 +1,13 @@
 import { useNavigate } from 'react-router-dom';
-import { useAllSavings } from '@/hooks/useSavings';
+import { useAllSavings, SAVINGS_TYPES, collectSavingsTypes } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
-import { Switch } from '@/components/ui/switch';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame, Sparkles } from 'lucide-react';
+import CurrentValueDropdown from '@/components/CurrentValueDropdown';
+import { useMemo } from 'react';
+import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame } from 'lucide-react';
 import EmergencyFundCard from '@/components/EmergencyFundCard';
 import ThisMonthSavedCard from '@/components/ThisMonthSavedCard';
 
@@ -17,14 +17,16 @@ export default function SavingsPage() {
   const { data: allSavings } = useAllSavings();
   const { formatAmount } = useCurrency();
   const { features } = useBetaFeatures();
-  const { enabled, rate, setEnabled, setRate, project } = useCurrentValue();
+  const { project, isAnyOn } = useCurrentValue();
+
+  const cvTypes = useMemo(() => {
+    const base = collectSavingsTypes(allSavings).filter(t => SAVINGS_TYPES.includes(t) || true);
+    return [...collectSavingsTypes(allSavings), 'Emergency Fund'];
+  }, [allSavings]);
 
   const allTimeTotal = (allSavings || [])
     .filter(s => s.type !== 'Emergency Fund')
-    .reduce((s, r) => {
-      const amt = Number(r.amount_invested);
-      return s + (enabled && amt >= 0 ? project(amt, r.month, r.year) : amt);
-    }, 0);
+    .reduce((s, r) => s + project(Number(r.amount_invested), r.month, r.year, r.type), 0);
 
   return (
     <div className="space-y-4 animate-float-up">
