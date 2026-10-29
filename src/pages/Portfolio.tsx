@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useAllSavings } from '@/hooks/useSavings';
+import { useAllSavings, collectSavingsTypes } from '@/hooks/useSavings';
 import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
+import CurrentValueDropdown from '@/components/CurrentValueDropdown';
 import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
@@ -24,11 +25,12 @@ export default function Portfolio() {
   const { formatAmount } = useCurrency();
   const { data: allSavings } = useAllSavings();
   const [scope, setScope] = useState<Scope>('all');
-  const { enabled, project } = useCurrentValue();
-  const val = (s: { amount_invested: number | string; month: number; year: number }) => {
-    const amt = Number(s.amount_invested);
-    return enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
-  };
+  const { project, isAnyOn } = useCurrentValue();
+  const val = (s: { amount_invested: number | string; month: number; year: number; type: string }) =>
+    project(Number(s.amount_invested), s.month, s.year, s.type);
+  const raw = (s: { amount_invested: number | string }) => Number(s.amount_invested);
+  const cvTypes = useMemo(() => [...collectSavingsTypes(allSavings), 'Emergency Fund'], [allSavings]);
+  const cvOn = isAnyOn(cvTypes);
   const heroLabel = `${scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}${enabled ? ' · Current Value' : ''}`;
 
   const nonEf = useMemo(() => (allSavings || []).filter(s => s.type !== 'Emergency Fund'), [allSavings]);
