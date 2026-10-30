@@ -11,7 +11,7 @@ import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { SAVINGS_TYPES, type Savings } from '@/hooks/useSavings';
+import { SAVINGS_TYPES, collectSavingsTypes, addCustomSavingsType, type Savings } from '@/hooks/useSavings';
 import { toast } from 'sonner';
 
 interface Props { month: number; year: number; }
@@ -25,7 +25,7 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
   const [editing, setEditing] = useState<Savings | null>(null);
   const [mode, setMode] = useState<'add' | 'withdraw'>('add');
   const [form, setForm] = useState({
-    type: 'SIP', name: '', amount: '', notes: '',
+    type: 'SIP', customName: '', name: '', amount: '', notes: '',
     date: new Date().toISOString().split('T')[0],
   });
 
@@ -78,16 +78,19 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
-  const { enabled: cvEnabled, rate: cvRate, project } = useCurrentValue();
+  const { project, isAnyOn } = useCurrentValue();
+  const entryTypes = useMemo(() => [...new Set((entries || []).map(e => e.type))], [entries]);
+  const cvOn = isAnyOn(entryTypes);
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => {
       const amt = Number(e.amount_invested);
-      return s + (cvEnabled && amt >= 0 ? project(amt, e.month, e.year) : amt);
+      return s + project(amt, e.month, e.year, e.type);
     }, 0),
-    [entries, month, year, cvEnabled, project]);
+    [entries, month, year, project]);
+  const typeOptions = useMemo(() => collectSavingsTypes(entries), [entries]);
 
   const resetForm = () => {
-    setForm({ type: 'SIP', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] });
+    setForm({ type: 'SIP', customName: '', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] });
     setEditing(null);
     setFormOpen(false);
   };
