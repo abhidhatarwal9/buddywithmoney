@@ -18,7 +18,8 @@ interface Props { month: number; year: number; }
 export default function EmergencyFundCard({ month, year }: Props) {
   const { user } = useAuth();
   const { formatAmount, currency } = useCurrency();
-  const { enabled: cvEnabled, project } = useCurrentValue();
+  const { isOn, project } = useCurrentValue();
+  const cvEnabled = isOn('Emergency Fund');
   const qc = useQueryClient();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -76,8 +77,8 @@ export default function EmergencyFundCard({ month, year }: Props) {
 
   const total = useMemo(() => (entries || []).reduce((s, e) => {
     const amt = Number(e.amount_invested);
-    return s + (cvEnabled && amt >= 0 ? project(amt, e.month, e.year) : amt);
-  }, 0), [entries, cvEnabled, project]);
+    return s + project(amt, e.month, e.year, 'Emergency Fund');
+  }, 0), [entries, project]);
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => s + Number(e.amount_invested), 0),
     [entries, month, year]);
