@@ -18,18 +18,20 @@ const TYPE_COLORS: Record<string, string> = {
 export default function Investments() {
   const { data } = useAllSavings();
   const { formatAmount } = useCurrency();
-  const { enabled, rate, project } = useCurrentValue();
+  const { project, isAnyOn } = useCurrentValue();
+  const cvOn = isAnyOn((data || []).map(s => s.type));
 
   const byType = useMemo(() => {
-    const map: Record<string, { type: string; total: number; count: number }> = {};
+    const map: Record<string, { type: string; total: number; original: number; count: number }> = {};
     (data || []).filter(s => s.type !== 'Emergency Fund').forEach(s => {
-      if (!map[s.type]) map[s.type] = { type: s.type, total: 0, count: 0 };
+      if (!map[s.type]) map[s.type] = { type: s.type, total: 0, original: 0, count: 0 };
       const amt = Number(s.amount_invested);
-      map[s.type].total += enabled && amt >= 0 ? project(amt, s.month, s.year) : amt;
+      map[s.type].original += amt;
+      map[s.type].total += project(amt, s.month, s.year, s.type);
       map[s.type].count += 1;
     });
     return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [data, enabled, project]);
+  }, [data, project]);
 
   const grand = byType.reduce((s, r) => s + r.total, 0);
 

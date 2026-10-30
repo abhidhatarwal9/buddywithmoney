@@ -26,6 +26,7 @@ export default function SavingsAllTime() {
   }, [data, project]);
 
   const grand = byMonth.reduce((s, r) => s + r.total, 0);
+  const grandOriginal = byMonth.reduce((s, r) => s + r.original, 0);
 
   return (
     <DetailPageShell title="All Time Savings" closeTo="/savings">
