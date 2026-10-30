@@ -34,6 +34,7 @@ export default function Investments() {
   }, [data, project]);
 
   const grand = byType.reduce((s, r) => s + r.total, 0);
+  const grandOriginal = byType.reduce((s, r) => s + r.original, 0);
 
   return (
     <DetailPageShell title="Investments" closeTo="/">
@@ -41,8 +42,9 @@ export default function Investments() {
         <div className="w-12 h-12 rounded-2xl bg-teal-500/20 flex items-center justify-center mx-auto mb-2">
           <PiggyBank className="w-6 h-6 text-teal-500" />
         </div>
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{enabled ? `Investments · Current Value (${rate}% p.a.)` : 'Total Investments (All-Time)'}</p>
+        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{cvOn ? 'Investments · Current Value' : 'Total Investments (All-Time)'}</p>
         <p className="text-3xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent mt-1">{formatAmount(grand)}</p>
+        {cvOn && grandOriginal !== grand && <p className="text-[11px] text-muted-foreground mt-1">Original invested: {formatAmount(grandOriginal)}</p>}
         <p className="text-[11px] text-muted-foreground mt-1">{byType.length} categor{byType.length === 1 ? 'y' : 'ies'}</p>
       </div>
 
@@ -50,7 +52,7 @@ export default function Investments() {
         <div className="grid grid-cols-12 gap-2 px-4 py-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/40 bg-muted/30">
           <div className="col-span-6">Category</div>
           <div className="col-span-2 text-right">Entries</div>
-          <div className="col-span-4 text-right">Total</div>
+          <div className="col-span-4 text-right">{cvOn ? 'Current' : 'Total'}</div>
         </div>
         {byType.length === 0 ? (
           <p className="p-6 text-center text-muted-foreground text-sm">No investments yet.</p>
@@ -63,13 +65,19 @@ export default function Investments() {
                   <span className="text-foreground font-medium truncate">{r.type}</span>
                 </div>
                 <div className="col-span-2 text-right text-muted-foreground">{r.count}</div>
-                <div className="col-span-4 text-right font-semibold text-foreground">{formatAmount(r.total)}</div>
+                <div className="col-span-4 text-right">
+                  <div className="font-semibold text-foreground">{formatAmount(r.total)}</div>
+                  {cvOn && r.original !== r.total && <div className="text-[10px] text-muted-foreground">Original: {formatAmount(r.original)}</div>}
+                </div>
               </div>
             ))}
             <div className="grid grid-cols-12 gap-2 px-4 py-3 bg-teal-500/10 font-bold text-sm">
               <div className="col-span-6 text-foreground">Grand Total</div>
               <div className="col-span-2"></div>
-              <div className="col-span-4 text-right text-teal-600">{formatAmount(grand)}</div>
+              <div className="col-span-4 text-right">
+                <div className="text-teal-600">{formatAmount(grand)}</div>
+                {cvOn && grandOriginal !== grand && <div className="text-[10px] font-normal text-muted-foreground">Original: {formatAmount(grandOriginal)}</div>}
+              </div>
             </div>
           </div>
         )}
