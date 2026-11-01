@@ -324,9 +324,12 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
 
   const add = useMutation({
     mutationFn: async (row: Omit<Transaction, 'id'>) => {
-      const { error } = await supabase.from('transactions').insert({ ...row, user_id: user!.id });
+      const { data: ins, error } = await supabase.from('transactions').insert({ ...row, user_id: user!.id }).select().single();
       if (error) throw error;
       await applyLinks(row.deduct_from_id, row.to_be_paid_id, Number(row.amount), 1);
+      recordAction(`Added transaction · ${row.category_name}`,
+        { kind: 'insert', table: 'transactions', row: ins },
+        { kind: 'delete', table: 'transactions', row: { id: ins.id } });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -349,6 +352,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       const { error } = await supabase.from('transactions').update(rest).eq('id', id);
       if (error) throw error;
       await applyLinks(row.deduct_from_id, row.to_be_paid_id, Number(row.amount), 1);
+      if (old) recordAction(`Edited transaction · ${row.category_name}`,
+        { kind: 'update', table: 'transactions', id, set: rest, prev: old },
+        { kind: 'update', table: 'transactions', id, set: old, prev: rest });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
@@ -366,6 +372,9 @@ export function useTransactions(month?: number, year?: number, cycleStart?: Date
       const { error } = await supabase.from('transactions').delete().eq('id', id);
       if (error) throw error;
       if (old) {
+        recordAction(`Deleted transaction · ${(old as any).category_name}`,
+          { kind: 'delete', table: 'transactions', row: old },
+          { kind: 'insert', table: 'transactions', row: old });
         await applyLinks((old as any).deduct_from_id, (old as any).to_be_paid_id, Number(old.amount), -1);
       }
     },
