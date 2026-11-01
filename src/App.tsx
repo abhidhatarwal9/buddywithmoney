@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -46,6 +47,8 @@ import ShareReceive from "@/pages/ShareReceive";
 import ShareSetup from "@/pages/ShareSetup";
 import UnsettledInbox from "@/pages/UnsettledInbox";
 import FriendsActivity from "@/pages/FriendsActivity";
+import UndoHistory from "@/pages/UndoHistory";
+import { actionHistoryUser } from "@/lib/actionHistory";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
 import AppLock from "@/components/AppLock";
@@ -53,6 +56,13 @@ import NotFound from "./pages/NotFound.tsx";
 import ScrollToTop from "@/components/ScrollToTop";
 
 const queryClient = new QueryClient();
+
+// Keeps the undo/redo history scoped to the signed-in user.
+const ActionHistorySync = () => {
+  const { user } = useAuth();
+  useEffect(() => { actionHistoryUser(user?.id ?? null); }, [user?.id]);
+  return null;
+};
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
@@ -66,6 +76,7 @@ const App = () => (
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
+        <ActionHistorySync />
         <AppLock>
         <WelcomeSplash />
           <CurrencyProvider>
@@ -85,6 +96,7 @@ const App = () => (
                 <Route path="/budget/:id" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/menu" element={<ProtectedRoute><MenuPage /></ProtectedRoute>} />
                 <Route path="/menu/beta" element={<ProtectedRoute><BetaFeaturesPage /></ProtectedRoute>} />
+                <Route path="/menu/undo" element={<ProtectedRoute><UndoHistory /></ProtectedRoute>} />
                 <Route path="/trips" element={<ProtectedRoute><TripsPage /></ProtectedRoute>} />
                 <Route path="/trips/:id" element={<ProtectedRoute><TripPage /></ProtectedRoute>} />
                 <Route path="/menu/appearance" element={<ProtectedRoute><AppearancePage /></ProtectedRoute>} />
