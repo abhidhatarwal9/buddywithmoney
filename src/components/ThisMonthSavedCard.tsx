@@ -147,7 +147,7 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
           <div className="text-center py-2">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Saved This Month</p>
             <p className={`text-3xl font-extrabold bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent mt-1`}>{formatAmount(thisMonth)}</p>
-            {cvEnabled && <p className="text-[11px] text-fuchsia-500 mt-1 font-medium">Current value at {cvRate}% p.a.</p>}
+            {cvOn && <p className="text-[11px] text-fuchsia-500 mt-1 font-medium">{cvRates.length === 1 ? `Current value at ${cvRates[0]}% p.a.` : 'Showing current value with returns'}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
