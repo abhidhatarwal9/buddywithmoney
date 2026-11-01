@@ -78,9 +78,12 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
-  const { project, isAnyOn } = useCurrentValue();
+  const { project, isAnyOn, getCat } = useCurrentValue();
   const entryTypes = useMemo(() => [...new Set((entries || []).map(e => e.type))], [entries]);
   const cvOn = isAnyOn(entryTypes);
+  const cvRates = useMemo(
+    () => [...new Set(entryTypes.filter(t => getCat(t).enabled).map(t => getCat(t).rate))],
+    [entryTypes, getCat]);
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => {
       const amt = Number(e.amount_invested);
