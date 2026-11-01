@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { recordAction } from '@/lib/actionHistory';
 
 export interface LedgerEntry {
   id: string;
@@ -50,12 +51,15 @@ export function useLedger(type: 'borrowed' | 'lended', start?: Date, end?: Date)
 
   const add = useMutation({
     mutationFn: async (row: { person_name: string; amount: number; date: string; notes?: string | null; group_name?: string | null }) => {
-      const { error } = await supabase.from('ledger_entries' as any).insert({
+      const { data: ins, error } = await supabase.from('ledger_entries' as any).insert({
         user_id: user!.id, ledger_type: type, person_name: row.person_name,
         amount: row.amount, date: row.date, notes: row.notes ?? null,
         group_name: row.group_name ?? null,
-      } as any);
+      } as any).select().single();
       if (error) throw error;
+      recordAction(`Added ledger entry · ${row.person_name}`,
+        { kind: 'insert', table: 'ledger_entries', row: ins },
+        { kind: 'delete', table: 'ledger_entries', row: { id: ins.id } });
     },
     onSuccess: invalidate,
   });
@@ -63,16 +67,24 @@ export function useLedger(type: 'borrowed' | 'lended', start?: Date, end?: Date)
   const update = useMutation({
     mutationFn: async (row: Partial<LedgerEntry> & { id: string }) => {
       const { id, ...rest } = row;
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('ledger_entries' as any).update(rest as any).eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Edited ledger entry · ${prev.person_name}`,
+        { kind: 'update', table: 'ledger_entries', id, set: rest as any, prev },
+        { kind: 'update', table: 'ledger_entries', id, set: prev, prev: rest as any });
     },
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('ledger_entries' as any).delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted ledger entry · ${prev.person_name}`,
+        { kind: 'delete', table: 'ledger_entries', row: prev },
+        { kind: 'insert', table: 'ledger_entries', row: prev });
     },
     onSuccess: invalidate,
   });
