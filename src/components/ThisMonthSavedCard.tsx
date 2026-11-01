@@ -78,9 +78,12 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
 
-  const { project, isAnyOn } = useCurrentValue();
+  const { project, isAnyOn, getCat } = useCurrentValue();
   const entryTypes = useMemo(() => [...new Set((entries || []).map(e => e.type))], [entries]);
   const cvOn = isAnyOn(entryTypes);
+  const cvRates = useMemo(
+    () => [...new Set(entryTypes.filter(t => getCat(t).enabled).map(t => getCat(t).rate))],
+    [entryTypes, getCat]);
   const thisMonth = useMemo(() =>
     (entries || []).filter(e => e.month === month && e.year === year).reduce((s, e) => {
       const amt = Number(e.amount_invested);
@@ -95,14 +98,15 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     setFormOpen(false);
   };
 
-  const openAdd = () => { setMode('add'); setEditing(null); setForm({ type: 'SIP', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
-  const openWithdraw = () => { setMode('withdraw'); setEditing(null); setForm({ type: 'SIP', name: 'Withdrawal', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
+  const openAdd = () => { setMode('add'); setEditing(null); setForm({ type: 'SIP', customName: '', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
+  const openWithdraw = () => { setMode('withdraw'); setEditing(null); setForm({ type: 'SIP', customName: '', name: 'Withdrawal', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
   const openEdit = (e: Savings) => {
     setEditing(e);
     const amt = Number(e.amount_invested);
     setMode(amt < 0 ? 'withdraw' : 'add');
     setForm({
       type: e.type,
+      customName: '',
       name: e.name,
       amount: String(Math.abs(amt)),
       notes: e.notes || '',
@@ -144,7 +148,7 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
           <div className="text-center py-2">
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Saved This Month</p>
             <p className={`text-3xl font-extrabold bg-gradient-to-r from-teal-500 to-emerald-500 bg-clip-text text-transparent mt-1`}>{formatAmount(thisMonth)}</p>
-            {cvEnabled && <p className="text-[11px] text-fuchsia-500 mt-1 font-medium">Current value at {cvRate}% p.a.</p>}
+            {cvOn && <p className="text-[11px] text-fuchsia-500 mt-1 font-medium">{cvRates.length === 1 ? `Current value at ${cvRates[0]}% p.a.` : 'Showing current value with returns'}</p>}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
