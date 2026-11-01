@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { recordAction } from '@/lib/actionHistory';
 
 export interface SalaryBudget {
   id: string;
@@ -96,11 +97,18 @@ export function useSalaryBudget(month?: number, year?: number) {
   const upsert = useMutation({
     mutationFn: async (row: Partial<SalaryBudget> & { id?: string }) => {
       if (row.id) {
+        const prev = query.data?.find(r => r.id === row.id);
         const { error } = await supabase.from('salary_budget').update({ source: row.source, planned: row.planned }).eq('id', row.id);
         if (error) throw error;
+        if (prev) recordAction(`Edited budget row · ${row.source}`,
+          { kind: 'update', table: 'salary_budget', id: row.id, set: { source: row.source, planned: row.planned }, prev },
+          { kind: 'update', table: 'salary_budget', id: row.id, set: prev, prev: { source: row.source, planned: row.planned } });
       } else {
-        const { error } = await supabase.from('salary_budget').insert({ user_id: user!.id, source: row.source || 'New Category', planned: row.planned || 0, sort_order: (query.data?.length || 0), month: m, year: y });
+        const { data: ins, error } = await supabase.from('salary_budget').insert({ user_id: user!.id, source: row.source || 'New Category', planned: row.planned || 0, sort_order: (query.data?.length || 0), month: m, year: y }).select().single();
         if (error) throw error;
+        recordAction(`Added budget row · ${row.source}`,
+          { kind: 'insert', table: 'salary_budget', row: ins },
+          { kind: 'delete', table: 'salary_budget', row: { id: ins.id } });
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['salary_budget'] }),
@@ -108,8 +116,12 @@ export function useSalaryBudget(month?: number, year?: number) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('salary_budget').delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted budget row · ${prev.source}`,
+        { kind: 'delete', table: 'salary_budget', row: prev },
+        { kind: 'insert', table: 'salary_budget', row: prev });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['salary_budget'] }),
   });
@@ -161,11 +173,18 @@ export function useIncoming(month?: number, year?: number) {
       if (row.id) {
         const update: any = { source: row.source, amount: row.amount };
         if (row.people !== undefined) update.people = row.people;
+        const prev = query.data?.find(r => r.id === row.id);
         const { error } = await supabase.from('incoming').update(update).eq('id', row.id);
         if (error) throw error;
+        if (prev) recordAction(`Edited incoming · ${row.source}`,
+          { kind: 'update', table: 'incoming', id: row.id, set: update, prev },
+          { kind: 'update', table: 'incoming', id: row.id, set: prev, prev: update });
       } else {
-        const { error } = await supabase.from('incoming').insert({ user_id: user!.id, source: row.source || 'New Source', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y });
+        const { data: ins, error } = await supabase.from('incoming').insert({ user_id: user!.id, source: row.source || 'New Source', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y }).select().single();
         if (error) throw error;
+        recordAction(`Added incoming · ${row.source}`,
+          { kind: 'insert', table: 'incoming', row: ins },
+          { kind: 'delete', table: 'incoming', row: { id: ins.id } });
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['incoming'] }),
@@ -173,8 +192,12 @@ export function useIncoming(month?: number, year?: number) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('incoming').delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted incoming · ${prev.source}`,
+        { kind: 'delete', table: 'incoming', row: prev },
+        { kind: 'insert', table: 'incoming', row: prev });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['incoming'] }),
   });
@@ -209,11 +232,18 @@ export function useOutgoing(month?: number, year?: number) {
   const upsert = useMutation({
     mutationFn: async (row: Partial<OutgoingRow> & { id?: string }) => {
       if (row.id) {
+        const prev = query.data?.find(r => r.id === row.id);
         const { error } = await supabase.from('outgoing').update({ category: row.category, amount: row.amount }).eq('id', row.id);
         if (error) throw error;
+        if (prev) recordAction(`Edited outgoing · ${row.category}`,
+          { kind: 'update', table: 'outgoing', id: row.id, set: { category: row.category, amount: row.amount }, prev },
+          { kind: 'update', table: 'outgoing', id: row.id, set: prev, prev: { category: row.category, amount: row.amount } });
       } else {
-        const { error } = await supabase.from('outgoing').insert({ user_id: user!.id, category: row.category || 'New Category', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y });
+        const { data: ins, error } = await supabase.from('outgoing').insert({ user_id: user!.id, category: row.category || 'New Category', amount: row.amount || 0, sort_order: (query.data?.length || 0), month: m, year: y }).select().single();
         if (error) throw error;
+        recordAction(`Added outgoing · ${row.category}`,
+          { kind: 'insert', table: 'outgoing', row: ins },
+          { kind: 'delete', table: 'outgoing', row: { id: ins.id } });
       }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['outgoing'] }),
@@ -221,8 +251,12 @@ export function useOutgoing(month?: number, year?: number) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('outgoing').delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted outgoing · ${prev.category}`,
+        { kind: 'delete', table: 'outgoing', row: prev },
+        { kind: 'insert', table: 'outgoing', row: prev });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['outgoing'] }),
   });
