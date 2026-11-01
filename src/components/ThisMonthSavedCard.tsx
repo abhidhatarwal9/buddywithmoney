@@ -98,14 +98,15 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     setFormOpen(false);
   };
 
-  const openAdd = () => { setMode('add'); setEditing(null); setForm({ type: 'SIP', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
-  const openWithdraw = () => { setMode('withdraw'); setEditing(null); setForm({ type: 'SIP', name: 'Withdrawal', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
+  const openAdd = () => { setMode('add'); setEditing(null); setForm({ type: 'SIP', customName: '', name: '', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
+  const openWithdraw = () => { setMode('withdraw'); setEditing(null); setForm({ type: 'SIP', customName: '', name: 'Withdrawal', amount: '', notes: '', date: new Date().toISOString().split('T')[0] }); setFormOpen(true); };
   const openEdit = (e: Savings) => {
     setEditing(e);
     const amt = Number(e.amount_invested);
     setMode(amt < 0 ? 'withdraw' : 'add');
     setForm({
       type: e.type,
+      customName: '',
       name: e.name,
       amount: String(Math.abs(amt)),
       notes: e.notes || '',
