@@ -66,7 +66,7 @@ describe('Current Value projection', () => {
     expect(probe.isAnyOn(['SIP', 'Emergency Fund'])).toBe(false);
     const now = new Date();
     const from = new Date(now.getFullYear(), now.getMonth() - 12, now.getDate());
-    // project is pure math; call sites gate growth on isOn/isAnyOn
-    expect(probe.project(1000, from.getMonth() + 1, from.getFullYear(), 'SIP')).toBeGreaterThan(1000);
+    // with the setting off, project returns the plain invested amount
+    expect(probe.project(1000, from.getMonth() + 1, from.getFullYear(), 'SIP')).toBe(1000);
   });
 });
