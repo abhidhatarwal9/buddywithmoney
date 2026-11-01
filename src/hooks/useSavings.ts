@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { recordAction } from '@/lib/actionHistory';
 
 export interface Savings {
   id: string;
@@ -74,10 +75,13 @@ export function useSavings(month?: number, year?: number) {
 
   const add = useMutation({
     mutationFn: async (row: Omit<Savings, 'id' | 'sort_order'>) => {
-      const { error } = await supabase.from('savings').insert({
+      const { data: ins, error } = await supabase.from('savings').insert({
         ...row, user_id: user!.id, sort_order: (query.data?.length || 0),
-      });
+      }).select().single();
       if (error) throw error;
+      recordAction(`Added savings · ${row.name}`,
+        { kind: 'insert', table: 'savings', row: ins },
+        { kind: 'delete', table: 'savings', row: { id: ins.id } });
     },
     onSuccess: invalidate,
   });
@@ -85,16 +89,24 @@ export function useSavings(month?: number, year?: number) {
   const update = useMutation({
     mutationFn: async (row: Savings) => {
       const { id, ...rest } = row;
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('savings').update(rest).eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Edited savings · ${prev.name}`,
+        { kind: 'update', table: 'savings', id, set: rest, prev },
+        { kind: 'update', table: 'savings', id, set: prev, prev: rest as any });
     },
     onSuccess: invalidate,
   });
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = query.data?.find(r => r.id === id);
       const { error } = await supabase.from('savings').delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted savings · ${prev.name}`,
+        { kind: 'delete', table: 'savings', row: prev },
+        { kind: 'insert', table: 'savings', row: prev });
     },
     onSuccess: invalidate,
   });

@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
-  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock, FlaskConical,
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock, FlaskConical, Undo2,
 } from 'lucide-react';
 import AppLockDialog from '@/components/AppLockDialog';
 import { Switch } from '@/components/ui/switch';
@@ -128,6 +128,7 @@ export default function MenuPage() {
           </div>
         )}
         <Row icon={FlaskConical} label="Beta Features" onClick={() => nav('/menu/beta')} />
+        <Row icon={Undo2} label="Undo Actions" onClick={() => nav('/menu/undo')} />
         <Row icon={Palette} label="Appearance" onClick={() => nav('/menu/appearance')} />
         <Row icon={Lock} label="App Lock" onClick={() => setLockOpen(true)} />
         <div className="w-full flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-card border border-border/40">
