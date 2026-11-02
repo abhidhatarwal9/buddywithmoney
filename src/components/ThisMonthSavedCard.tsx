@@ -11,7 +11,7 @@ import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { SAVINGS_TYPES, collectSavingsTypes, addCustomSavingsType, type Savings } from '@/hooks/useSavings';
+import { collectSavingsTypes, addCustomSavingsType, type Savings } from '@/hooks/useSavings';
 import { recordAction } from '@/lib/actionHistory';
 import { toast } from 'sonner';
 
