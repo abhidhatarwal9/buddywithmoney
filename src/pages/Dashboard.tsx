@@ -181,6 +181,8 @@ const Dashboard = () => {
     mergedSavingsByType[type] = (mergedSavingsByType[type] || 0) + amount;
   }
   const totalSavings = Object.values(mergedSavingsByType).reduce((s, v) => s + v, 0);
+  const origTotalSavings = (savings.data || []).filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0)
+    + Object.values(txSavings).reduce((s, v) => s + v, 0);
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
   const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + projectAmt(r), 0) || 0;
@@ -406,11 +408,17 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 rounded-2xl">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-sm font-semibold text-foreground">Savings & Investments</span></div>
-              <div className="bg-teal-500/10 rounded-lg p-2 mb-3">
+              <div className="bg-teal-500/10 rounded-lg p-2 mb-3 space-y-1">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-foreground">Total Invested</span>
+                  <span className="text-xs font-medium text-foreground">Total Invested{invCvOn ? ' · Current' : ''}</span>
                   <span className="text-sm font-bold text-teal-600">{formatAmount(totalSavings)}</span>
                 </div>
+                {invCvOn && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-muted-foreground">Original invested</span>
+                    <span className="text-xs font-semibold text-muted-foreground">{formatAmount(origTotalSavings)}</span>
+                  </div>
+                )}
               </div>
               <ResponsiveContainer width="100%" height={180}>
                 <PieChart>

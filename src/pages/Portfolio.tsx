@@ -35,6 +35,7 @@ export default function Portfolio() {
 
   const nonEf = useMemo(() => (allSavings || []).filter(s => s.type !== 'Emergency Fund'), [allSavings]);
   const scoped = useMemo(() => scope === 'this' ? nonEf.filter(s => s.month === month && s.year === year) : nonEf, [nonEf, scope, month, year]);
+  const origTotal = scoped.reduce((s, r) => s + raw(r), 0);
 
   const total = scoped.reduce((s, r) => s + val(r), 0);
 
@@ -49,11 +50,12 @@ export default function Portfolio() {
 
   // Monthly trend (all-time view)
   const byMonth = useMemo(() => {
-    const m: Record<string, { k: string; year: number; month: number; total: number }> = {};
+    const m: Record<string, { k: string; year: number; month: number; total: number; orig: number }> = {};
     nonEf.forEach(s => {
       const k = `${s.year}-${String(s.month).padStart(2, '0')}`;
-      if (!m[k]) m[k] = { k, year: s.year, month: s.month, total: 0 };
+      if (!m[k]) m[k] = { k, year: s.year, month: s.month, total: 0, orig: 0 };
       m[k].total += val(s);
+      m[k].orig += raw(s);
     });
     return Object.values(m).sort((a, b) => (a.year - b.year) || (a.month - b.month));
   }, [nonEf]);
@@ -77,6 +79,8 @@ export default function Portfolio() {
       </div>
 
       <div className="max-w-md mx-auto px-4 py-4 space-y-4">
+        <div className="flex justify-center"><CurrentValueDropdown types={cvTypes} /></div>
+
         {/* Hero total */}
         <Card className="border-0 shadow-md rounded-3xl bg-gradient-to-br from-indigo-500/15 via-violet-500/15 to-fuchsia-500/15">
           <CardContent className="p-5">
@@ -85,6 +89,7 @@ export default function Portfolio() {
               <div>
                 <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">{heroLabel}</p>
                 <p className="text-3xl font-extrabold bg-gradient-to-r from-indigo-500 to-fuchsia-500 bg-clip-text text-transparent">{formatAmount(total)}</p>
+                {cvOn && <p className="text-[11px] text-muted-foreground mt-0.5">Original invested: {formatAmount(origTotal)}</p>}
               </div>
             </div>
           </CardContent>
@@ -169,13 +174,19 @@ export default function Portfolio() {
               <div className="divide-y divide-border/40">
                 {[...byMonth].reverse().map(m => (
                   <div key={m.k} className="flex items-center justify-between px-4 py-2.5">
-                    <span className="text-sm text-foreground">{MONTHS[m.month - 1]} {m.year}</span>
+                    <div>
+                      <span className="text-sm text-foreground">{MONTHS[m.month - 1]} {m.year}</span>
+                      {cvOn && <p className="text-[10px] text-muted-foreground">Original: {formatAmount(m.orig)}</p>}
+                    </div>
                     <span className="text-sm font-semibold text-foreground">{formatAmount(m.total)}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between px-4 py-3 bg-violet-500/10 font-bold">
                   <span className="text-sm">Grand Total</span>
-                  <span className="text-sm text-violet-600">{formatAmount(nonEf.reduce((s, r) => s + val(r), 0))}</span>
+                  <div className="text-right">
+                    <span className="text-sm text-violet-600">{formatAmount(nonEf.reduce((s, r) => s + val(r), 0))}</span>
+                    {cvOn && <p className="text-[10px] font-normal text-muted-foreground">Original: {formatAmount(origTotal)}</p>}
+                  </div>
                 </div>
               </div>
             </CardContent>

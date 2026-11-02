@@ -11,7 +11,8 @@ import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { SAVINGS_TYPES, collectSavingsTypes, addCustomSavingsType, type Savings } from '@/hooks/useSavings';
+import { collectSavingsTypes, addCustomSavingsType, type Savings } from '@/hooks/useSavings';
+import { recordAction } from '@/lib/actionHistory';
 import { toast } from 'sonner';
 
 interface Props { month: number; year: number; }
@@ -53,17 +54,23 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
       const m = d.getMonth() + 1;
       const y = d.getFullYear();
       if (row.id) {
-        const { error } = await supabase.from('savings').update({
-          type: row.type, name: row.name, amount_invested: row.amount, notes: row.notes || null, month: m, year: y,
-        }).eq('id', row.id);
+        const prev = editing;
+        const set = { type: row.type, name: row.name, amount_invested: row.amount, notes: row.notes || null, month: m, year: y };
+        const { error } = await supabase.from('savings').update(set).eq('id', row.id);
         if (error) throw error;
+        if (prev) recordAction(`Edited savings · ${prev.name}`,
+          { kind: 'update', table: 'savings', id: row.id, set, prev },
+          { kind: 'update', table: 'savings', id: row.id, set: prev, prev: set });
       } else {
-        const { error } = await supabase.from('savings').insert({
+        const { data: ins, error } = await supabase.from('savings').insert({
           user_id: user!.id, type: row.type, name: row.name,
           month: m, year: y, amount_invested: row.amount, current_value: 0,
           notes: row.notes || null, sort_order: 0,
-        });
+        }).select().single();
         if (error) throw error;
+        recordAction(`Added savings · ${row.name}`,
+          { kind: 'insert', table: 'savings', row: ins },
+          { kind: 'delete', table: 'savings', row: { id: ins.id } });
       }
     },
     onSuccess: () => { invalidate(); toast.success(editing ? 'Updated' : (mode === 'add' ? 'Savings added' : 'Withdrawal recorded')); resetForm(); },
@@ -72,8 +79,12 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
+      const prev = (entries || []).find(e => e.id === id);
       const { error } = await supabase.from('savings').delete().eq('id', id);
       if (error) throw error;
+      if (prev) recordAction(`Deleted savings · ${prev.name}`,
+        { kind: 'delete', table: 'savings', row: prev },
+        { kind: 'insert', table: 'savings', row: prev });
     },
     onSuccess: () => { invalidate(); toast.success('Deleted'); },
   });
@@ -119,8 +130,15 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
     const raw = Number(form.amount);
     if (!raw || raw <= 0) { toast.error('Enter a valid amount'); return; }
     if (!form.name.trim()) { toast.error('Enter a name'); return; }
+    let type = form.type;
+    if (type === 'Other') {
+      const custom = form.customName.trim();
+      if (!custom) { toast.error('Enter a category name for Other'); return; }
+      addCustomSavingsType(custom);
+      type = custom;
+    }
     const signed = mode === 'withdraw' ? -raw : raw;
-    upsert.mutate({ id: editing?.id, type: form.type, name: form.name.trim(), amount: signed, notes: form.notes, date: form.date });
+    upsert.mutate({ id: editing?.id, type, name: form.name.trim(), amount: signed, notes: form.notes, date: form.date });
   };
 
   return (
@@ -174,9 +192,15 @@ export default function ThisMonthSavedCard({ month, year }: Props) {
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Type</label>
               <Select value={form.type} onValueChange={v => setForm(f => ({ ...f, type: v }))}>
                 <SelectTrigger className="h-11 rounded-xl mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>{SAVINGS_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                <SelectContent>{typeOptions.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+            {form.type === 'Other' && (
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">New Category Name</label>
+                <Input value={form.customName} onChange={e => setForm(f => ({ ...f, customName: e.target.value }))} className="h-11 rounded-xl mt-1" placeholder="e.g. Gold, Real Estate — becomes its own category" />
+              </div>
+            )}
             <div>
               <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Name</label>
               <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} className="h-11 rounded-xl mt-1" placeholder="e.g. HDFC SIP" />
