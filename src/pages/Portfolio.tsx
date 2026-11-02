@@ -32,10 +32,10 @@ export default function Portfolio() {
   const cvTypes = useMemo(() => [...collectSavingsTypes(allSavings), 'Emergency Fund'], [allSavings]);
   const cvOn = isAnyOn(cvTypes);
   const heroLabel = `${scope === 'all' ? 'All-Time Invested' : `Invested in ${label}`}${cvOn ? ' · Current Value' : ''}`;
-  const origTotal = scoped.reduce((s, r) => s + raw(r), 0);
 
   const nonEf = useMemo(() => (allSavings || []).filter(s => s.type !== 'Emergency Fund'), [allSavings]);
   const scoped = useMemo(() => scope === 'this' ? nonEf.filter(s => s.month === month && s.year === year) : nonEf, [nonEf, scope, month, year]);
+  const origTotal = scoped.reduce((s, r) => s + raw(r), 0);
 
   const total = scoped.reduce((s, r) => s + val(r), 0);
 

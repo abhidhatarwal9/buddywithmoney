@@ -57,9 +57,10 @@ export function useLedger(type: 'borrowed' | 'lended', start?: Date, end?: Date)
         group_name: row.group_name ?? null,
       } as any).select().single();
       if (error) throw error;
+      const created = ins as unknown as LedgerEntry;
       recordAction(`Added ledger entry · ${row.person_name}`,
-        { kind: 'insert', table: 'ledger_entries', row: ins },
-        { kind: 'delete', table: 'ledger_entries', row: { id: ins.id } });
+        { kind: 'insert', table: 'ledger_entries', row: created },
+        { kind: 'delete', table: 'ledger_entries', row: { id: created.id } });
     },
     onSuccess: invalidate,
   });
