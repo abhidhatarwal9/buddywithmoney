@@ -123,7 +123,7 @@ export async function loadLedgerFlags(): Promise<void> {
 
     if (error) { loaded = true; notify(); return; }
 
-    const dbRows = (rows || []) as FlagRow[];
+    const dbRows = ((rows || []) as unknown) as FlagRow[];
     if (!importDone) {
       importDone = true;
       if (dbRows.length === 0) {
