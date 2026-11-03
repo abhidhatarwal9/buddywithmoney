@@ -304,6 +304,75 @@ export type Database = {
         }
         Relationships: []
       }
+      ledger_month_flags: {
+        Row: {
+          created_at: string
+          flag: string
+          id: string
+          ledger_id: string
+          month: number
+          user_id: string
+          value: boolean
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          flag: string
+          id?: string
+          ledger_id: string
+          month: number
+          user_id: string
+          value?: boolean
+          year: number
+        }
+        Update: {
+          created_at?: string
+          flag?: string
+          id?: string
+          ledger_id?: string
+          month?: number
+          user_id?: string
+          value?: boolean
+          year?: number
+        }
+        Relationships: []
+      }
+      net_worth_items: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          included: boolean
+          item_key: string | null
+          kind: string
+          label: string
+          source: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          id?: string
+          included?: boolean
+          item_key?: string | null
+          kind: string
+          label: string
+          source?: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          included?: boolean
+          item_key?: string | null
+          kind?: string
+          label?: string
+          source?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       outgoing: {
         Row: {
           amount: number
