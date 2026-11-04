@@ -63,6 +63,25 @@ export default function SavingsPage() {
         </button>
       )}
 
+      {/* Net Worth big card */}
+      <button
+        onClick={() => nav('/net-worth')}
+        className="w-full text-left rounded-3xl border-0 shadow-lg p-5 bg-gradient-to-br from-emerald-500/15 via-teal-500/15 to-cyan-500/15 dark:from-emerald-900/30 dark:to-cyan-900/30 active:scale-[0.98] transition"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-400 flex items-center justify-center shadow-md">
+              <Scale className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">Net Worth</p>
+              <p className="text-xs text-muted-foreground">Assets &amp; liabilities — auto-tracked from your app</p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
+        </div>
+      </button>
+
       {/* Big Spendings card */}
       {features.bigSpendings && (
         <button
