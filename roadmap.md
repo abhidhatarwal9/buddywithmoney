@@ -1,5 +1,10 @@
 # Roadmap
 
+## Completed this turn
+6. [x] Portfolio PDF report export — exportPortfolioReport (jsPDF: gradient cover, stat cards, donut charts, trend chart, past-months table); "Download Portfolio Report (PDF)" button on /portfolio. Verified: real 13MB PDF downloaded in preview.
+7. [x] Cross-device sync for settled/hidden ledger flags — ledger_month_flags table; lib/ledgerMonthFlags.ts + useLedgerFlagsSync (loads on sign-in/focus, app-wide in App.tsx); localStorage stays as offline cache. Verified: toggle → 200 upsert + cloud read.
+8. [x] Net Worth page (/net-worth) — Savings page card after Portfolio; edit mode toggles auto-tracked sources (savings by type, ledger lended/borrowed) and manual assets/liabilities; computeNetWorth; net_worth_items table synced via cloud.
+
 ## In progress (this turn)
 1. [x] AI bulk transactions — buddy-ai generates `[ADD_TRANSACTIONS:{...}]`, BuddyAI.tsx confirms & inserts (undo-able)
 2. [x] Current Value toggle — per-category dropdown (CurrentValueDropdown) on Savings, Portfolio and via cards; projections applied to Savings, Investments, Portfolio, Dashboard, This Month Saved, Emergency Fund. Withdrawals never grow. Original/Current rows shown in Portfolio hero + Past Months table and Dashboard Savings & Investments card. Tests: src/test/currentValue.test.tsx (6 passing).

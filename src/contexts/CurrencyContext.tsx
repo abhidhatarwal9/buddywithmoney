@@ -39,6 +39,7 @@ interface CurrencyContextType {
   setCurrencyCode: (code: string) => void;
   formatAmount: (amount: number) => string;
   convert: (amountInINR: number) => number;
+  symbol: string;
 }
 
 const CurrencyContext = createContext<CurrencyContextType | null>(null);
@@ -73,7 +74,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }, [currency, convert]);
 
   return (
-    <CurrencyContext.Provider value={{ currency, setCurrencyCode, formatAmount, convert }}>
+    <CurrencyContext.Provider value={{ currency, setCurrencyCode, formatAmount, convert, symbol: currency.symbol }}>
       {children}
     </CurrencyContext.Provider>
   );

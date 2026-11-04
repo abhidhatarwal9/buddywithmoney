@@ -9,10 +9,14 @@ import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
 import { BetaFeaturesProvider } from "@/contexts/BetaFeaturesContext";
 import { CurrentValueProvider } from "@/contexts/CurrentValueContext";
+import { useLedgerFlagsSync } from "@/hooks/useLedgerFlagsSync";
+// Keeps the ledger month flags (settled / hidden) synced from the cloud app-wide.
+const LedgerFlagsSync = () => { useLedgerFlagsSync(); return null; };
 import BetaFeaturesPage from "@/pages/BetaFeatures";
 import TripsPage from "@/pages/Trips";
 import "@/contexts/AppearanceContext";
 import AppLayout from "@/components/AppLayout";
+import NetWorth from "@/pages/NetWorth";
 import Auth from "@/pages/Auth";
 import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
@@ -77,6 +81,7 @@ const App = () => (
       <ScrollToTop />
       <AuthProvider>
         <ActionHistorySync />
+        <LedgerFlagsSync />
         <AppLock>
         <WelcomeSplash />
           <CurrencyProvider>
@@ -115,6 +120,7 @@ const App = () => (
                 <Route path="/outgoing/ledger/:lid/entry/:eid" element={<ProtectedRoute><LedgerEntryPage side="out" /></ProtectedRoute>} />
                 <Route path="/savings" element={<ProtectedRoute><SavingsPage /></ProtectedRoute>} />
                 <Route path="/portfolio" element={<ProtectedRoute><Portfolio /></ProtectedRoute>} />
+                <Route path="/net-worth" element={<ProtectedRoute><NetWorth /></ProtectedRoute>} />
                 <Route path="/calculators" element={<ProtectedRoute><Calculators /></ProtectedRoute>} />
                 <Route path="/splits" element={<ProtectedRoute><Splits /></ProtectedRoute>} />
                 <Route path="/splits/trip/:id" element={<ProtectedRoute><TripPage /></ProtectedRoute>} />

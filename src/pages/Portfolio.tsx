@@ -7,7 +7,8 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import CurrentValueDropdown from '@/components/CurrentValueDropdown';
-import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
+import { exportPortfolioReport } from '@/lib/portfolioReport';
+import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3, FileDown } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,
@@ -22,7 +23,7 @@ type Scope = 'this' | 'all';
 export default function Portfolio() {
   const nav = useNavigate();
   const { month, year, label } = useMonthYear();
-  const { formatAmount } = useCurrency();
+  const { formatAmount, symbol } = useCurrency();
   const { data: allSavings } = useAllSavings();
   const [scope, setScope] = useState<Scope>('all');
   const { project, isAnyOn } = useCurrentValue();
@@ -62,6 +63,30 @@ export default function Portfolio() {
 
   const lineData = byMonth.map(r => ({ label: `${MONTHS[r.month - 1]} ${String(r.year).slice(-2)}`, Invested: Number(r.total.toFixed(2)) }));
 
+  const [reportBusy, setReportBusy] = useState(false);
+  const downloadReport = async () => {
+    if (reportBusy) return;
+    setReportBusy(true);
+    try {
+      await exportPortfolioReport({
+        periodLabel: scope === 'all' ? 'All Time' : label,
+        cvOn,
+        total,
+        originalTotal: origTotal,
+        topTypeName: [...pieByType].sort((a, b) => b.value - a.value)[0]?.name ?? '—',
+        holdingsCount: new Set(scoped.map(s => s.type)).size,
+        pieByType,
+        pieByName,
+        lineData,
+        byMonth: byMonth.map(r => ({ label: `${MONTHS[r.month - 1]} ${String(r.year).slice(-2)}`, total: r.total, orig: r.orig })),
+        formatAmount,
+        symbol,
+      });
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pb-24">
       <div className="sticky top-0 z-30 bg-background/85 backdrop-blur-xl border-b border-border/40">
@@ -94,6 +119,16 @@ export default function Portfolio() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Report download */}
+        <button
+          onClick={downloadReport}
+          disabled={reportBusy}
+          className="w-full flex items-center justify-center gap-2 h-11 rounded-2xl border-0 shadow-md text-sm font-semibold text-white bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500 active:scale-[0.98] transition disabled:opacity-60"
+        >
+          <FileDown className="w-4 h-4" />
+          {reportBusy ? 'Building report…' : 'Download Portfolio Report (PDF)'}
+        </button>
 
         {/* Type cards */}
         <div className="grid grid-cols-2 gap-3">
