@@ -7,7 +7,8 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import CurrentValueDropdown from '@/components/CurrentValueDropdown';
-import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3 } from 'lucide-react';
+import { exportPortfolioReport } from '@/lib/portfolioReport';
+import { ArrowLeft, Briefcase, PieChart as PieIcon, BarChart3, FileDown } from 'lucide-react';
 import {
   PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   LineChart, Line, CartesianGrid,

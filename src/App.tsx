@@ -9,6 +9,9 @@ import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
 import { BetaFeaturesProvider } from "@/contexts/BetaFeaturesContext";
 import { CurrentValueProvider } from "@/contexts/CurrentValueContext";
+import { useLedgerFlagsSync } from "@/hooks/useLedgerFlagsSync";
+// Keeps the ledger month flags (settled / hidden) synced from the cloud app-wide.
+const LedgerFlagsSync = () => { useLedgerFlagsSync(); return null; };
 import BetaFeaturesPage from "@/pages/BetaFeatures";
 import TripsPage from "@/pages/Trips";
 import "@/contexts/AppearanceContext";

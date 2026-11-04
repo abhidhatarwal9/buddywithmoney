@@ -7,7 +7,7 @@ import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { Badge } from '@/components/ui/badge';
 import CurrentValueDropdown from '@/components/CurrentValueDropdown';
 import { useMemo } from 'react';
-import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame } from 'lucide-react';
+import { Briefcase, ChevronRight, TrendingUp, Calculator, Flame, Scale } from 'lucide-react';
 import EmergencyFundCard from '@/components/EmergencyFundCard';
 import ThisMonthSavedCard from '@/components/ThisMonthSavedCard';
 
