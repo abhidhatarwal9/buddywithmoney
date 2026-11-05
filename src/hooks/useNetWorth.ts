@@ -1,7 +1,14 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCurrentValue } from '@/contexts/CurrentValueContext';
+import { useAllSavings } from '@/hooks/useSavings';
 import { recordAction } from '@/lib/actionHistory';
+import {
+  savingsByType, buildAppSources, buildNetWorthRows, computeNetWorth,
+  type NetWorthItemRecord, type NetWorthAppSource, type NetWorthRow,
+} from '@/lib/netWorth';
 
 export interface NetWorthItem {
   id: string;
@@ -12,12 +19,24 @@ export interface NetWorthItem {
   label: string;
   amount: number;
   included: boolean;
+  amount_override?: boolean;
   created_at: string;
 }
 
-export function useNetWorthItems() {
+interface AppUpsert {
+  item_key: string;
+  label?: string;
+  kind?: 'asset' | 'liability';
+  included?: boolean;
+  amount?: number;
+  amount_override?: boolean;
+}
+
+export function useNetWorthData() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const { project } = useCurrentValue();
+  const { data: allSavings, isLoading: savingsLoading } = useAllSavings();
 
   const query = useQuery({
     queryKey: ['net_worth_items', user?.id],
@@ -32,10 +51,41 @@ export function useNetWorthItems() {
     enabled: !!user,
   });
 
+  const ledgerQ = useQuery({
+    queryKey: ['networth_ledger_sums', user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('ledger_entries' as any).select('ledger_type, amount, is_settled');
+      if (error) throw error;
+      let lended = 0;
+      let borrowed = 0;
+      (data as any[]).forEach(r => {
+        if (r.is_settled) return;
+        const a = Number(r.amount) || 0;
+        if (r.ledger_type === 'lended') lended += a;
+        else if (r.ledger_type === 'borrowed') borrowed += a;
+      });
+      return { lended, borrowed };
+    },
+    enabled: !!user,
+  });
+
+  const items = query.data;
+  const appSources: NetWorthAppSource[] = useMemo(() => {
+    const byType = savingsByType(allSavings as any, (amt, month, year, type) => project(amt, month, year, type));
+    return buildAppSources(byType, { lended: ledgerQ.data?.lended ?? 0, borrowed: ledgerQ.data?.borrowed ?? 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allSavings, ledgerQ.data]);
+
+  const rows: NetWorthRow[] = useMemo(
+    () => buildNetWorthRows(appSources, items as unknown as NetWorthItemRecord[] | undefined),
+    [appSources, items],
+  );
+  const totals = useMemo(() => computeNetWorth(rows), [rows]);
+
   const invalidate = () => qc.invalidateQueries({ queryKey: ['net_worth_items'] });
 
   const upsertAppItem = useMutation({
-    mutationFn: async (row: { item_key: string; label: string; kind: 'asset' | 'liability'; included: boolean }) => {
+    mutationFn: async (row: AppUpsert) => {
       const { data: existing } = await supabase
         .from('net_worth_items' as any)
         .select('id')
@@ -43,11 +93,19 @@ export function useNetWorthItems() {
         .eq('source', 'app')
         .maybeSingle();
       if (existing) {
-        await supabase.from('net_worth_items' as any).update({ included: row.included }).eq('id', (existing as any).id);
+        const patch: Record<string, unknown> = {};
+        if (row.label !== undefined) patch.label = row.label;
+        if (row.kind !== undefined) patch.kind = row.kind;
+        if (row.included !== undefined) patch.included = row.included;
+        if (row.amount !== undefined) patch.amount = row.amount;
+        if (row.amount_override !== undefined) patch.amount_override = row.amount_override;
+        await supabase.from('net_worth_items' as any).update(patch as any).eq('id', (existing as any).id);
       } else {
         await supabase.from('net_worth_items' as any).insert({
           user_id: user!.id, source: 'app', item_key: row.item_key,
-          label: row.label, kind: row.kind, amount: 0, included: row.included,
+          label: row.label ?? row.item_key, kind: row.kind ?? 'asset',
+          amount: row.amount ?? 0, amount_override: row.amount_override ?? false,
+          included: row.included ?? true,
         } as any);
       }
     },
@@ -55,10 +113,10 @@ export function useNetWorthItems() {
   });
 
   const addManual = useMutation({
-    mutationFn: async (row: { label: string; kind: 'asset' | 'liability'; amount: number }) => {
+    mutationFn: async (row: { label: string; kind: 'asset' | 'liability'; amount: number; included?: boolean }) => {
       const { data: ins, error } = await supabase.from('net_worth_items' as any).insert({
         user_id: user!.id, source: 'manual', item_key: null,
-        label: row.label, kind: row.kind, amount: row.amount, included: true,
+        label: row.label, kind: row.kind, amount: row.amount, included: row.included ?? true,
       } as any).select().single();
       if (error) throw error;
       recordAction(`Added net worth item · ${row.label}`,
@@ -93,5 +151,22 @@ export function useNetWorthItems() {
     onSuccess: invalidate,
   });
 
-  return { ...query, upsertAppItem, addManual, update, remove };
+  return {
+    ...query,
+    items, appSources, rows, totals,
+    loading: query.isLoading || savingsLoading || ledgerQ.isLoading,
+    ledgerQ,
+    upsertAppItem, addManual, update, remove,
+  };
+}
+
+// Lightweight summary for dashboard cards.
+export function useNetWorthSummary() {
+  const nw = useNetWorthData();
+  return {
+    net: nw.totals.net,
+    assets: nw.totals.assets,
+    liabilities: nw.totals.liabilities,
+    loading: nw.loading,
+  };
 }
