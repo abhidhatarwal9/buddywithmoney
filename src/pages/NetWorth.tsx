@@ -1,21 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
+import { useNetWorthData } from '@/hooks/useNetWorth';
 import { useCurrency } from '@/contexts/CurrencyContext';
-import { useAllSavings } from '@/hooks/useSavings';
-import { useCurrentValue } from '@/contexts/CurrentValueContext';
-import { useNetWorthItems } from '@/hooks/useNetWorth';
 import { computeNetWorth, splitByKind, type NetWorthRow } from '@/lib/netWorth';
 import { Card, CardContent } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import { ArrowLeft, Pencil, Check, Trash2, Plus, Scale, Landmark, CreditCard, Sparkles } from 'lucide-react';
+import { ArrowLeft, Pencil, Check, Trash2, Plus, Scale, Landmark, CreditCard, Sparkles, RotateCcw } from 'lucide-react';
 
 interface AppSource {
   key: string;
@@ -24,74 +18,30 @@ interface AppSource {
   value: number;
 }
 
+type EditTarget =
+  | { source: 'app'; key: string; label: string; kind: 'asset' | 'liability'; amount: string; overridden: boolean }
+  | { source: 'manual'; id: string; label: string; kind: 'asset' | 'liability'; amount: string };
+
 export default function NetWorth() {
   const nav = useNavigate();
-  const { user } = useAuth();
   const { formatAmount } = useCurrency();
-  const { data: allSavings } = useAllSavings();
-  const { project } = useCurrentValue();
-  const { data: items, upsertAppItem, addManual, update, remove } = useNetWorthItems();
-  const [editing, setEditing] = useState(false);
-  const [manualOpen, setManualOpen] = useState(false);
-  const [editItem, setEditItem] = useState<{ id: string; label: string; kind: 'asset' | 'liability'; amount: string } | null>(null);
-  const [form, setForm] = useState<{ kind: 'asset' | 'liability'; label: string; amount: string }>({ kind: 'asset', label: '', amount: '' });
-
-  // Ledger balances: unsettled lended = people owe me (asset); borrowed = I owe (liability)
-  const ledgerQ = useQuery({
-    queryKey: ['networth_ledger_sums', user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from('ledger_entries' as any).select('ledger_type, amount, is_settled');
-      if (error) throw error;
-      let lended = 0;
-      let borrowed = 0;
-      (data as any[]).forEach(r => {
-        if (r.is_settled) return;
-        const a = Number(r.amount) || 0;
-        if (r.ledger_type === 'lended') lended += a;
-        else if (r.ledger_type === 'borrowed') borrowed += a;
-      });
-      return { lended, borrowed };
-    },
-    enabled: !!user,
-  });
-
-  // Savings & investments grouped by type, at current value when enabled
-  const savingsByType = useMemo(() => {
-    const m: Record<string, number> = {};
-    (allSavings || []).forEach(s => {
-      if (s.type === 'Other') return;
-      m[s.type] = (m[s.type] || 0) + project(Number(s.amount_invested), s.month, s.year, s.type);
-    });
-    return m;
-  }, [allSavings, project]);
-
-  const appSources: AppSource[] = useMemo(() => {
-    const rows: AppSource[] = Object.entries(savingsByType)
-      .sort((a, b) => b[1] - a[1])
-      .map(([type, v]) => ({ key: `savings:${type}`, label: type, kind: 'asset', value: v }));
-    rows.push({ key: 'ledger:lended', label: 'Money people owe you', kind: 'asset', value: ledgerQ.data?.lended ?? 0 });
-    rows.push({ key: 'ledger:borrowed', label: 'Money you owe', kind: 'liability', value: ledgerQ.data?.borrowed ?? 0 });
-    return rows;
-  }, [savingsByType, ledgerQ.data]);
-
-  const isIncluded = (key: string) => (items || []).find(i => i.source === 'app' && i.item_key === key)?.included ?? true;
-
-  const rows: NetWorthRow[] = useMemo(() => {
-    const appRows: NetWorthRow[] = appSources.map(s => ({
-      kind: s.kind, source: 'app', item_key: s.key, label: s.label, amount: s.value, included: isIncluded(s.key),
-    }));
-    const manualRows: NetWorthRow[] = (items || [])
-      .filter(i => i.source === 'manual')
-      .map(i => ({ id: i.id, kind: i.kind, source: 'manual', label: i.label, amount: Number(i.amount), included: i.included }));
-    return [...appRows, ...manualRows];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appSources, items]);
-
-  const { assets, liabilities, net } = computeNetWorth(rows);
+  const nw = useNetWorthData();
+  const { appSources, rows, totals, items, upsertAppItem, addManual, update, remove } = nw;
+  const { assets, liabilities, net } = totals;
   const { assetItems, liabilityItems } = splitByKind(rows);
 
-  const toggleApp = (s: AppSource) => {
-    upsertAppItem.mutate({ item_key: s.key, label: s.label, kind: s.kind, included: !isIncluded(s.key) });
+  const [editing, setEditing] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [form, setForm] = useState<{ kind: 'asset' | 'liability'; label: string; amount: string }>({ kind: 'asset', label: '', amount: '' });
+
+  const srcByKey = (key: string): AppSource | undefined => appSources.find(s => s.key === key);
+
+  const toggleApp = (key: string) => {
+    const s = srcByKey(key);
+    if (!s) return;
+    const row = rows.find(r => r.source === 'app' && r.item_key === key);
+    upsertAppItem.mutate({ item_key: key, label: s.label, kind: s.kind, included: !(row?.included ?? true) });
   };
 
   const addManualItem = () => {
@@ -103,39 +53,75 @@ export default function NetWorth() {
   };
 
   const saveEdit = () => {
-    if (!editItem) return;
-    const amount = Number(editItem.amount);
-    if (!editItem.label.trim() || !Number.isFinite(amount)) return;
-    update.mutate({ id: editItem.id, label: editItem.label.trim(), kind: editItem.kind, amount });
-    setEditItem(null);
+    if (!editTarget) return;
+    const label = editTarget.label.trim();
+    if (!label) return;
+    if (editTarget.source === 'manual') {
+      const amount = Number(editTarget.amount);
+      if (!Number.isFinite(amount)) return;
+      update.mutate({ id: editTarget.id, label, kind: editTarget.kind, amount });
+    } else {
+      const override = editTarget.amount.trim() !== '';
+      const amount = override ? Number(editTarget.amount) : 0;
+      if (override && !Number.isFinite(amount)) return;
+      upsertAppItem.mutate({ item_key: editTarget.key, label, kind: editTarget.kind, amount, amount_override: override });
+    }
+    setEditTarget(null);
   };
 
-  const RowList = ({ list }: { list: NetWorthRow[] }) => (
+  const openEdit = (r: NetWorthRow) => {
+    if (r.source === 'manual') {
+      setEditTarget({ source: 'manual', id: r.id!, label: r.label, kind: r.kind, amount: String(r.amount) });
+    } else {
+      setEditTarget({ source: 'app', key: r.item_key!, label: r.label, kind: r.kind, amount: r.overridden ? String(r.amount) : '', overridden: !!r.overridden });
+    }
+  };
+
+  const RowList = ({ list, editable }: { list: NetWorthRow[]; editable?: boolean }) => (
     <div className="divide-y divide-border/40">
       {list.length === 0 && <p className="px-4 py-3 text-xs text-muted-foreground">Nothing here yet.</p>}
-      {list.map(r => (
-        <div key={r.item_key ?? r.id} className="flex items-center justify-between px-4 py-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            {r.kind === 'asset'
-              ? <Landmark className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              : <CreditCard className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
-            <span className="text-sm truncate">{r.label}</span>
-            {r.source === 'app' && <Sparkles className="w-3 h-3 text-violet-400 shrink-0" />}
-          </div>
-          {editing && r.source === 'manual' ? (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => setEditItem({ id: r.id!, label: r.label, kind: r.kind, amount: String(r.amount) })}
-                className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></button>
-              <button onClick={() => remove.mutate(r.id!)}
-                className="p-1.5 rounded-lg hover:bg-rose-500/10 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-rose-500" /></button>
+      {list.map(r => {
+        const excluded = !r.included;
+        return (
+          <div key={r.item_key ?? r.id} className={`flex items-center justify-between px-4 py-2.5 ${excluded ? 'opacity-50' : ''}`}>
+            <div className="flex items-center gap-2 min-w-0">
+              {r.kind === 'asset'
+                ? <Landmark className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                : <CreditCard className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
+              <div className="min-w-0">
+                <span className="text-sm truncate block">{r.label}</span>
+                {r.source === 'app' && (
+                  <span className="text-[9px] text-muted-foreground flex items-center gap-1">
+                    <Sparkles className="w-2.5 h-2.5 text-violet-400" /> auto{r.overridden ? ' · edited' : ''}
+                  </span>
+                )}
+              </div>
             </div>
-          ) : (
-            <span className={`text-sm font-semibold shrink-0 ${r.kind === 'asset' ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {formatAmount(r.amount)}
-            </span>
-          )}
-        </div>
-      ))}
+            {editable ? (
+              <div className="flex items-center gap-1 shrink-0">
+                {r.source === 'app' ? (
+                  excluded ? (
+                    <button aria-label={`Restore ${r.label}`} onClick={() => toggleApp(r.item_key!)}
+                      className="p-1.5 rounded-lg hover:bg-emerald-500/10 active:scale-90"><RotateCcw className="w-3.5 h-3.5 text-emerald-500" /></button>
+                  ) : (
+                    <button aria-label={`Remove ${r.label} from net worth`} onClick={() => toggleApp(r.item_key!)}
+                      className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-muted-foreground" /></button>
+                  )
+                ) : (
+                  <button aria-label={`Delete ${r.label}`} onClick={() => remove.mutate(r.id!)}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/10 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-rose-500" /></button>
+                )}
+                <button aria-label={`Edit ${r.label}`} onClick={() => openEdit(r)}
+                  className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></button>
+              </div>
+            ) : (
+              <span className={`text-sm font-semibold shrink-0 ${r.kind === 'asset' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                {formatAmount(r.amount)}
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -175,59 +161,35 @@ export default function NetWorth() {
         </Card>
 
         {editing ? (
-          <>
-            {/* Auto-tracked sources */}
-            <Card className="border-0 shadow-sm rounded-2xl">
-              <CardContent className="p-0">
-                <div className="px-4 py-3 border-b border-border/40">
-                  <p className="text-sm font-semibold">Auto-tracked from your app</p>
-                  <p className="text-[10px] text-muted-foreground">Toggle what counts toward your net worth</p>
+          <Card className="border-0 shadow-sm rounded-2xl">
+            <CardContent className="p-0">
+              <div className="px-4 py-3 border-b border-border/40 flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold">All items</p>
+                  <p className="text-[10px] text-muted-foreground">Edit or remove anything — auto-tracked items can be restored later</p>
                 </div>
-                <div className="divide-y divide-border/40">
-                  {appSources.map(s => (
-                    <div key={s.key} className={`flex items-center justify-between px-4 py-2.5 ${!isIncluded(s.key) ? 'opacity-50' : ''}`}>
-                      <div className="min-w-0">
-                        <p className="text-sm truncate">{s.label}</p>
-                        <p className={`text-[10px] ${s.kind === 'asset' ? 'text-emerald-600' : 'text-rose-600'}`}>{formatAmount(s.value)}</p>
-                      </div>
-                      <Switch checked={isIncluded(s.key)} onCheckedChange={() => toggleApp(s)} />
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Manual items */}
-            <Card className="border-0 shadow-sm rounded-2xl">
-              <CardContent className="p-0">
-                <div className="px-4 py-3 border-b border-border/40 flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-semibold">Your own items</p>
-                    <p className="text-[10px] text-muted-foreground">Anything else you own or owe</p>
-                  </div>
-                  <Button size="sm" className="h-8 rounded-full text-xs gap-1" onClick={() => setManualOpen(true)}>
-                    <Plus className="w-3.5 h-3.5" />Add
-                  </Button>
-                </div>
-                <RowList list={(items || []).filter(i => i.source === 'manual').map(i => ({ id: i.id, kind: i.kind, source: 'manual', label: i.label, amount: Number(i.amount), included: i.included }))} />
-              </CardContent>
-            </Card>
-          </>
+                <Button size="sm" className="h-8 rounded-full text-xs gap-1" onClick={() => setManualOpen(true)}>
+                  <Plus className="w-3.5 h-3.5" />Add
+                </Button>
+              </div>
+              <RowList list={rows} editable />
+            </CardContent>
+          </Card>
         ) : (
           <>
             <Card className="border-0 shadow-sm rounded-2xl">
               <CardContent className="p-0">
                 <div className="px-4 py-3 border-b border-border/40"><p className="text-sm font-semibold text-emerald-600">Assets</p></div>
-                <RowList list={assetItems} />
+                <RowList list={assetItems.filter(i => i.included)} />
               </CardContent>
             </Card>
             <Card className="border-0 shadow-sm rounded-2xl">
               <CardContent className="p-0">
                 <div className="px-4 py-3 border-b border-border/40"><p className="text-sm font-semibold text-rose-600">Liabilities</p></div>
-                <RowList list={liabilityItems} />
+                <RowList list={liabilityItems.filter(i => i.included)} />
               </CardContent>
             </Card>
-            <p className="text-center text-[11px] text-muted-foreground">Tap Edit to choose what counts and add your own items.</p>
+            <p className="text-center text-[11px] text-muted-foreground">Tap Edit to rename, re-amount, remove or add anything.</p>
           </>
         )}
       </div>
@@ -252,24 +214,38 @@ export default function NetWorth() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit manual item */}
-      <Dialog open={!!editItem} onOpenChange={o => !o && setEditItem(null)}>
+      {/* Edit any item */}
+      <Dialog open={!!editTarget} onOpenChange={o => !o && setEditTarget(null)}>
         <DialogContent className="rounded-3xl max-w-[92vw]">
-          <DialogHeader><DialogTitle className="text-base">Edit item</DialogTitle></DialogHeader>
-          {editItem && (
+          <DialogHeader>
+            <DialogTitle className="text-base">{editTarget?.source === 'app' ? 'Edit auto-tracked item' : 'Edit item'}</DialogTitle>
+          </DialogHeader>
+          {editTarget && (
             <div className="space-y-3">
               <div className="flex gap-2">
                 {(['asset', 'liability'] as const).map(k => (
-                  <button key={k} onClick={() => setEditItem(s => s && { ...s, kind: k })}
-                    className={`flex-1 rounded-xl py-2 text-sm font-medium border transition ${editItem.kind === k
+                  <button key={k} onClick={() => setEditTarget(s => s && { ...s, kind: k })}
+                    className={`flex-1 rounded-xl py-2 text-sm font-medium border transition ${editTarget.kind === k
                       ? (k === 'asset' ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600' : 'bg-rose-500/15 border-rose-500 text-rose-600')
                       : 'border-border text-muted-foreground'}`}>
                     {k === 'asset' ? 'Asset' : 'Liability'}
                   </button>
                 ))}
               </div>
-              <Input value={editItem.label} onChange={e => setEditItem(s => s && { ...s, label: e.target.value })} />
-              <Input type="number" inputMode="decimal" value={editItem.amount} onChange={e => setEditItem(s => s && { ...s, amount: e.target.value })} />
+              <Input value={editTarget.label} onChange={e => setEditTarget(s => s && { ...s, label: e.target.value })} placeholder="Name" />
+              {editTarget.source === 'app' ? (
+                <>
+                  <Input
+                    type="number" inputMode="decimal"
+                    placeholder={`Auto: ${formatAmount(srcByKey(editTarget.key)?.value ?? 0)} — leave empty to keep`}
+                    value={editTarget.amount}
+                    onChange={e => setEditTarget(s => s && { ...s, amount: e.target.value })}
+                  />
+                  <p className="text-[10px] text-muted-foreground">Type an amount to override the auto-tracked value, or leave empty to keep tracking it automatically.</p>
+                </>
+              ) : (
+                <Input type="number" inputMode="decimal" placeholder="Amount" value={editTarget.amount} onChange={e => setEditTarget(s => s && { ...s, amount: e.target.value })} />
+              )}
               <Button className="w-full rounded-full" onClick={saveEdit}>Save changes</Button>
             </div>
           )}
