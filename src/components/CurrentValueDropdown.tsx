@@ -29,7 +29,11 @@ export default function CurrentValueDropdown({ types, className = '' }: { types:
           <ChevronDown className="w-3 h-3" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-3 rounded-2xl">
+      <PopoverContent
+        align="center"
+        collisionPadding={10}
+        className="w-72 max-w-[calc(100vw-1.5rem)] p-3 rounded-2xl"
+      >
         <p className="text-xs font-bold text-foreground">Current Value</p>
         <p className="text-[10px] text-muted-foreground mt-0.5">Grow each category's savings to today at its own return rate</p>
         <div className="mt-2 max-h-72 overflow-y-auto divide-y divide-border/40">

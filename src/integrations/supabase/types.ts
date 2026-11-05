@@ -340,6 +340,7 @@ export type Database = {
       net_worth_items: {
         Row: {
           amount: number
+          amount_override: boolean
           created_at: string
           id: string
           included: boolean
@@ -351,6 +352,7 @@ export type Database = {
         }
         Insert: {
           amount?: number
+          amount_override?: boolean
           created_at?: string
           id?: string
           included?: boolean
@@ -362,6 +364,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          amount_override?: boolean
           created_at?: string
           id?: string
           included?: boolean
