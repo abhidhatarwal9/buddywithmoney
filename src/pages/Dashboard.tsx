@@ -315,9 +315,6 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
     { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
   ];
 
-  const badges = useBadges();
-  const earnedBadges = badges.data || [];
-
   return (
     <div className="space-y-5 animate-float-up">
       <div className="flex items-start justify-between gap-2">
@@ -377,6 +374,20 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           <p className="text-[10px] text-muted-foreground mt-0.5">Tap to view breakdown →</p>
         </button>
       </div>
+
+      <button
+        onClick={() => nav('/net-worth')}
+        className="w-full text-left border-0 shadow-md bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-cyan-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl p-5 block"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center"><Scale className="w-5 h-5 text-emerald-500" /></div>
+          <div className="flex-1">
+            <p className="text-xs text-muted-foreground">Net Worth</p>
+            <p className="text-2xl font-bold text-emerald-500">{hideAmounts ? '••••••' : formatAmount(netWorth.net)}</p>
+          </div>
+        </div>
+        <p className="text-[10px] text-muted-foreground mt-1">Assets {formatAmount(netWorth.assets)} · Liabilities {formatAmount(netWorth.liabilities)} — tap to edit</p>
+      </button>
 
       <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
         <CardContent className="p-4 space-y-3">
