@@ -8,7 +8,7 @@ import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Banknote, Shield, Award, ChevronDown } from 'lucide-react';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Banknote, Shield, Award, ChevronDown, Scale } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import MonthYearSelector from '@/components/MonthYearSelector';
 import BuddyAI from '@/components/BuddyAI';
 import { useBadges } from '@/hooks/useBadges';
+import { useNetWorthSummary } from '@/hooks/useNetWorth';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
 import { getFlaggedIds } from '@/lib/ledgerMonthFlags';
 
@@ -258,6 +259,10 @@ const Dashboard = () => {
   // Top recent transaction categories (what they're actually buying)
   const recentTxSummary = (transactions.data || []).slice(0, 8).map(t => `${t.category_name} ${formatAmount(Number(t.amount))}`).join(', ') || 'no recent transactions';
 
+  const badges = useBadges();
+  const earnedBadges = badges.data || [];
+  const netWorth = useNetWorthSummary();
+
   const incomeRatio = totalIncoming > 0 ? (discretionarySpending / totalIncoming) * 100 : 0;
 
   const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
@@ -267,6 +272,7 @@ GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling $
 Discretionary spending: ${formatAmount(discretionarySpending)} (${incomeRatio.toFixed(0)}% of income — ${incomeRatio > 40 ? 'HIGH, roast-worthy if asked' : 'reasonable'}).
 Recent transactions: ${recentTxSummary}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
+CURRENT BADGES: ${earnedBadges.map(b => `${b.code} (${b.name})`).join(', ') || 'none'}.
 Alerts: ${alerts.join('; ') || 'None'}.`;
 
   // Personalized greeting that changes by hour + activity (rotates several times a day)
