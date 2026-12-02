@@ -25,6 +25,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           awarded_by?: string
           code: string
@@ -57,6 +58,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -88,6 +90,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -120,6 +123,7 @@ export type Database = {
           synced: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           hidden?: boolean
@@ -149,6 +153,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           addressee_id: string
           created_at?: string
@@ -175,13 +180,14 @@ export type Database = {
           is_default: boolean
           kind: string
           month: number
-          people: Json
+          people: NonNullable<Json>
           sort_order: number
           source: string
           updated_at: string
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -189,7 +195,7 @@ export type Database = {
           is_default?: boolean
           kind?: string
           month?: number
-          people?: Json
+          people?: NonNullable<Json>
           sort_order?: number
           source: string
           updated_at?: string
@@ -203,7 +209,7 @@ export type Database = {
           is_default?: boolean
           kind?: string
           month?: number
-          people?: Json
+          people?: NonNullable<Json>
           sort_order?: number
           source?: string
           updated_at?: string
@@ -222,6 +228,7 @@ export type Database = {
           notes: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -268,6 +275,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -315,6 +323,7 @@ export type Database = {
           value: boolean
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           flag: string
@@ -350,6 +359,7 @@ export type Database = {
           source: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           amount_override?: boolean
@@ -390,6 +400,7 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           category: string
@@ -433,6 +444,7 @@ export type Database = {
           user_id: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -476,6 +488,7 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -517,6 +530,7 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount_invested?: number
           created_at?: string
@@ -557,6 +571,7 @@ export type Database = {
           id: string
           to_user_id: string
         }
+        ComputedFields: never
         Insert: {
           badge_code: string
           badge_icon?: string | null
@@ -597,6 +612,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           category_id?: string | null
@@ -669,7 +685,10 @@ export type Database = {
           username: string
         }[]
       }
-      touch_profile_activity: { Args: never; Returns: undefined }
+      touch_profile_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
