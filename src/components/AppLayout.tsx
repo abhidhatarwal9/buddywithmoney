@@ -64,17 +64,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
   const badgeCtx = { totalVariance, totalPlanned, savingsRate, totalSavings: totalSavingsVal, savingsTypeCount, emergencyFund, totalIncoming, totalActual };
 
-  // Auto-award system badges that the user qualifies for
-  useEffect(() => {
-    if (!badgesHook.data) return;
-    const earnedCodes = new Set(badgesHook.data.map(b => b.code));
-    SYSTEM_BADGES.forEach(def => {
-      if (!earnedCodes.has(def.code) && SYSTEM_BADGE_CHECKS[def.code]?.(badgeCtx)) {
-        badgesHook.award.mutate({ code: def.code, name: def.name, description: def.description, icon: def.icon, awarded_by: 'system' });
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [budget.data, savings.data, transactions.data, allSavings.data, badgesHook.data]);
+  // Buddy awards milestones in chat; do not automatically recreate removed badges.
 
   // Build merged badge list (system + AI-earned), with earned status and details
   const earnedRows = badgesHook.data || [];

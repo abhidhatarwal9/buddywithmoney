@@ -8,6 +8,7 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBadges } from '@/hooks/useBadges';
 import { toast } from 'sonner';
+import { parseBadgeActions } from '@/lib/badgeActions';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -125,18 +126,15 @@ export default function BuddyAI({ financialContext, personalizedGreeting }: Prop
       if (error) throw error;
       const reply: string = stripMarkdown(data.reply);
       setMessages(prev => [...prev, { role: 'assistant', content: reply }]);
-      // Detect badge award: [BADGE: code|Name|icon|description]
-      const m = data.reply.match(/\[BADGE:\s*([^|\]]+)\|([^|\]]+)\|([^|\]]+)\|([^\]]+)\]/i);
-      if (m) {
-        const code = m[1].trim().toLowerCase().replace(/\s+/g, '_');
-        await badges.award.mutateAsync({ code, name: m[2].trim(), icon: m[3].trim(), description: m[4].trim(), awarded_by: 'ai' });
-        toast.success(`🎉 New badge: ${m[2].trim()}`);
+      const actions = parseBadgeActions(data.reply);
+      for (const badge of actions.awards) {
+        if (badges.data?.some(b => b.code === badge.code)) continue;
+        await badges.award.mutateAsync(badge);
+        toast.success(`🎉 New badge: ${badge.name}`);
       }
-      // Detect badge revoke: [BADGE_REMOVE: code]
-      const r = data.reply.match(/\[BADGE_REMOVE:\s*([^\]]+)\]/i);
-      if (r) {
-        const code = r[1].trim().toLowerCase().replace(/\s+/g, '_');
-        try { await badges.revoke.mutateAsync(code); toast.success(`Badge removed: ${code}`); } catch { /* ignore */ }
+      for (const code of actions.removals) {
+        await badges.revoke.mutateAsync(code);
+        toast.success(`Badge removed: ${code}`);
       }
     } catch {
       setMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I couldn\'t process that. Please try again.' }]);

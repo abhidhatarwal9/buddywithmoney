@@ -93,7 +93,7 @@ export function buildNetWorthRows(
       source: 'app',
       item_key: s.key,
       label: item?.label || s.label,
-      amount: overridden ? Number(item!.amount) : s.value,
+      amount: overridden && item ? Number(item.amount) : s.value,
       included: item ? item.included : true,
       overridden,
     };

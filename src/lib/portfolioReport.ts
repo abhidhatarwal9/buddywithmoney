@@ -21,6 +21,7 @@ export interface PortfolioReportData {
   byMonth: { label: string; total: number; orig: number }[];
   formatAmount: (n: number) => string;
   symbol: string;
+  entries?: { name: string; type: string; period: string; original: number; current: number }[];
 }
 
 // ---------- canvas helpers ---------------------------------------------------
@@ -29,7 +30,8 @@ function mkCanvas(w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w * 2;
   c.height = h * 2;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d');
+  if (!ctx) throw new Error('Unable to draw report');
   ctx.scale(2, 2);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
@@ -313,7 +315,7 @@ function pieWithLegend(
     doc.setTextColor(51, 65, 85);
     const pct = sum > 0 ? ((row.value / sum) * 100).toFixed(1) : '0';
     const nm = row.name.length > 16 ? row.name.slice(0, 15) + '…' : row.name;
-    doc.text(showValue ? `${nm} — ${fmt!(row.value)}` : `${nm} (${pct}%)`, 16 + legendOffset + 5.5, ly);
+    doc.text(showValue ? `${nm} — ${fmt ? fmt(row.value) : row.value}` : `${nm} (${pct}%)`, 16 + legendOffset + 5.5, ly);
     ly += 5;
   });
   return y + mmSize;
@@ -361,67 +363,44 @@ export async function exportPortfolioReport(d: PortfolioReportData) {
   }
   footer(doc, 1, generated);
 
-  // ---- Page 2: top holdings, trend, past months table ----
-  doc.addPage();
-  y = 18;
-  if (d.pieByName.length > 0) {
-    y = sectionTitle(doc, 'Top Holdings', y);
-    y = pieWithLegend(doc, d.pieByName, y, {
-      mmSize: 38, legendOffset: 46, showValue: true, colorShift: 2, fmt,
-    });
-    y += 6;
-  } else {
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.setTextColor(148, 163, 184);
-    doc.text('No holdings yet.', 16, y);
-    y += 10;
+  // Use the rest of the first page for holdings and trend, not a half-empty page.
+  y += 7;
+  if (d.pieByName.length) {
+    y = sectionTitle(doc, 'Holdings Allocation', y);
+    y = pieWithLegend(doc, d.pieByName, y, { mmSize: 32, legendOffset: 42, showValue: true, fmt });
+    y += 5;
   }
-
   if (d.lineData.length > 1) {
     y = sectionTitle(doc, 'Monthly Invested Trend', y);
     const line = lineChart(d.lineData, d.symbol);
-    doc.addImage(line.c.toDataURL('image/jpeg', 0.92), 'JPEG', 16, y, line.mmW, line.mmH);
-    y += line.mmH + 6;
+    doc.addImage(line.c.toDataURL('image/jpeg', 0.92), 'JPEG', 16, y, line.mmW, 34);
   }
-
-  if (d.byMonth.length > 0) {
-    y = sectionTitle(doc, 'Past Months', y);
-    const body = [...d.byMonth].reverse().map(m => {
-      const base = [m.label, fmt(m.total)];
-      return d.cvOn ? [...base, fmt(m.orig)] : base;
-    });
-    const head = d.cvOn ? [['Period', 'Invested (Current)', 'Original']] : [['Period', 'Invested']];
-    autoTable(doc, {
-      startY: y,
-      head,
-      body,
-      theme: 'grid',
-      styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.8, textColor: [51, 65, 85], lineColor: [226, 232, 240], lineWidth: 0.2 },
-      headStyles: { fillColor: [79, 70, 229], textColor: 255, fontStyle: 'bold' },
-      alternateRowStyles: { fillColor: [248, 250, 252] },
-      columnStyles: { 0: { cellWidth: 42 } },
-      margin: { left: 16, right: 16 },
-      didDrawPage: () => footer(doc, doc.getNumberOfPages(), generated),
-    });
-    const afterY = (doc as any).lastAutoTable?.finalY ?? y;
-    const grand = d.byMonth.reduce((s, m) => s + m.total, 0);
-    const grandOrig = d.byMonth.reduce((s, m) => s + m.orig, 0);
-    doc.setFillColor(237, 233, 254);
-    doc.roundedRect(16, afterY + 3, 178, d.cvOn ? 13 : 9, 3, 3, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9.5);
-    doc.setTextColor(91, 33, 182);
-    doc.text('Grand Total', 22, afterY + 3 + (d.cvOn ? 8.5 : 6.2));
-    doc.text(fmt(grand), 188, afterY + 3 + (d.cvOn ? 8.5 : 6.2), { align: 'right' });
-    if (d.cvOn) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text(`Original: ${fmt(grandOrig)}`, 188, afterY + 11.8, { align: 'right' });
-    }
+  if ((d.entries?.length ?? 0) > 0 || d.byMonth.length > 0) {
+    doc.addPage();
+    sectionTitle(doc, 'Investment Details & Monthly History', 18);
+    const detailRows = d.entries?.map(e => [e.name, e.type, e.period, fmt(e.original), ...(d.cvOn ? [fmt(e.current)] : [])])
+      ?? d.pieByName.map(e => [e.name, fmt(e.value)]);
+    const monthRows = [...d.byMonth].reverse().map(m => [m.label, fmt(m.total), ...(d.cvOn ? [fmt(m.orig)] : [])]);
+    const fittedTable = (head: string[], body: string[][], left: number, width: number) => {
+      // Fit every row into the available page height rather than silently dropping history.
+      const fontSize = Math.min(8, 220 / Math.max(body.length + 2, 1) / 1.4);
+      const padding = Math.min(1.4, fontSize * 0.15);
+      autoTable(doc, {
+        startY: 30, head: [head], body, tableWidth: width,
+        theme: 'grid',
+        styles: { font: 'helvetica', fontSize, cellPadding: padding, overflow: 'ellipsize', textColor: [51,65,85], lineWidth: 0.1 },
+        headStyles: { fillColor: [79,70,229], textColor: 255, fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248,250,252] },
+        margin: { left, right: 210 - left - width, bottom: 20 },
+        rowPageBreak: 'avoid',
+      });
+    };
+    fittedTable(d.entries ? ['Investment', 'Type', 'Period', 'Original', ...(d.cvOn ? ['Current'] : [])] : ['Holding', 'Value'], detailRows, 12, 113);
+    const grand = d.byMonth.reduce((sum, m) => sum + m.total, 0);
+    const grandOrig = d.byMonth.reduce((sum, m) => sum + m.orig, 0);
+    fittedTable(['Period', d.cvOn ? 'Current' : 'Invested', ...(d.cvOn ? ['Original'] : [])],
+      [...monthRows, ['Total', fmt(grand), ...(d.cvOn ? [fmt(grandOrig)] : [])]], 129, 69);
+    footer(doc, 2, generated);
   }
-  footer(doc, doc.getNumberOfPages(), generated);
-
   doc.save(`portfolio-report-${new Date().toISOString().slice(0, 10)}.pdf`);
 }

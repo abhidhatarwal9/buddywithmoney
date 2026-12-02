@@ -41,7 +41,7 @@ export default function NetWorth() {
     const s = srcByKey(key);
     if (!s) return;
     const row = rows.find(r => r.source === 'app' && r.item_key === key);
-    upsertAppItem.mutate({ item_key: key, label: s.label, kind: s.kind, included: !(row?.included ?? true) });
+    upsertAppItem.mutate({ item_key: key, label: row?.label ?? s.label, kind: row?.kind ?? s.kind, included: !(row?.included ?? true) });
   };
 
   const addManualItem = () => {
@@ -71,9 +71,11 @@ export default function NetWorth() {
 
   const openEdit = (r: NetWorthRow) => {
     if (r.source === 'manual') {
-      setEditTarget({ source: 'manual', id: r.id!, label: r.label, kind: r.kind, amount: String(r.amount) });
+      if (!r.id) return;
+      setEditTarget({ source: 'manual', id: r.id, label: r.label, kind: r.kind, amount: String(r.amount) });
     } else {
-      setEditTarget({ source: 'app', key: r.item_key!, label: r.label, kind: r.kind, amount: r.overridden ? String(r.amount) : '', overridden: !!r.overridden });
+      if (!r.item_key) return;
+      setEditTarget({ source: 'app', key: r.item_key, label: r.label, kind: r.kind, amount: r.overridden ? String(r.amount) : '', overridden: !!r.overridden });
     }
   };
 
@@ -101,18 +103,18 @@ export default function NetWorth() {
               <div className="flex items-center gap-1 shrink-0">
                 {r.source === 'app' ? (
                   excluded ? (
-                    <button aria-label={`Restore ${r.label}`} onClick={() => toggleApp(r.item_key!)}
-                      className="p-1.5 rounded-lg hover:bg-emerald-500/10 active:scale-90"><RotateCcw className="w-3.5 h-3.5 text-emerald-500" /></button>
+                    <Button variant="ghost" aria-label={`Restore ${r.label}`} onClick={() => toggleApp(r.item_key ?? '')}
+                      className="p-1.5 rounded-lg hover:bg-emerald-500/10 active:scale-90"><RotateCcw className="w-3.5 h-3.5 text-emerald-500" /></Button>
                   ) : (
-                    <button aria-label={`Remove ${r.label} from net worth`} onClick={() => toggleApp(r.item_key!)}
-                      className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-muted-foreground" /></button>
+                    <Button variant="ghost" aria-label={`Remove ${r.label} from net worth`} onClick={() => toggleApp(r.item_key ?? '')}
+                      className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-muted-foreground" /></Button>
                   )
                 ) : (
-                  <button aria-label={`Delete ${r.label}`} onClick={() => remove.mutate(r.id!)}
-                    className="p-1.5 rounded-lg hover:bg-rose-500/10 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-rose-500" /></button>
+                  <Button variant="ghost" aria-label={`Delete ${r.label}`} onClick={() => remove.mutate(r.id ?? '')}
+                    className="p-1.5 rounded-lg hover:bg-rose-500/10 active:scale-90"><Trash2 className="w-3.5 h-3.5 text-rose-500" /></Button>
                 )}
-                <button aria-label={`Edit ${r.label}`} onClick={() => openEdit(r)}
-                  className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></button>
+                <Button variant="ghost" aria-label={`Edit ${r.label}`} onClick={() => openEdit(r)}
+                  className="p-1.5 rounded-lg hover:bg-muted/60 active:scale-90"><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></Button>
               </div>
             ) : (
               <span className={`text-sm font-semibold shrink-0 ${r.kind === 'asset' ? 'text-emerald-600' : 'text-rose-600'}`}>
@@ -129,7 +131,7 @@ export default function NetWorth() {
     <div className="min-h-screen bg-background pb-24">
       <div className="sticky top-0 z-30 bg-background/85 backdrop-blur-xl border-b border-border/40">
         <div className="max-w-md mx-auto flex items-center justify-between px-3 py-3 gap-2">
-          <button onClick={() => nav(-1)} className="p-2 -ml-2 rounded-full hover:bg-muted/60 active:scale-90 transition"><ArrowLeft className="w-5 h-5" /></button>
+          <Button variant="ghost" onClick={() => nav(-1)} className="p-2 -ml-2 rounded-full hover:bg-muted/60 active:scale-90 transition"><ArrowLeft className="w-5 h-5" /></Button>
           <h1 className="text-base font-semibold flex-1 text-center bg-gradient-to-r from-emerald-500 to-teal-400 bg-clip-text text-transparent">Net Worth</h1>
           <Button
             variant={editing ? 'default' : 'outline'}
@@ -200,12 +202,12 @@ export default function NetWorth() {
           <DialogHeader><DialogTitle className="text-base">Add item</DialogTitle></DialogHeader>
           <div className="flex gap-2">
             {(['asset', 'liability'] as const).map(k => (
-              <button key={k} onClick={() => setForm(f => ({ ...f, kind: k }))}
+              <Button variant="ghost" key={k} onClick={() => setForm(f => ({ ...f, kind: k }))}
                 className={`flex-1 rounded-xl py-2 text-sm font-medium border transition ${form.kind === k
                   ? (k === 'asset' ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600' : 'bg-rose-500/15 border-rose-500 text-rose-600')
                   : 'border-border text-muted-foreground'}`}>
                 {k === 'asset' ? 'Asset' : 'Liability'}
-              </button>
+              </Button>
             ))}
           </div>
           <Input placeholder="Name (e.g. Car, Gold at home)" value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} />
@@ -224,12 +226,12 @@ export default function NetWorth() {
             <div className="space-y-3">
               <div className="flex gap-2">
                 {(['asset', 'liability'] as const).map(k => (
-                  <button key={k} onClick={() => setEditTarget(s => s && { ...s, kind: k })}
+                  <Button variant="ghost" key={k} onClick={() => setEditTarget(s => s && { ...s, kind: k })}
                     className={`flex-1 rounded-xl py-2 text-sm font-medium border transition ${editTarget.kind === k
                       ? (k === 'asset' ? 'bg-emerald-500/15 border-emerald-500 text-emerald-600' : 'bg-rose-500/15 border-rose-500 text-rose-600')
                       : 'border-border text-muted-foreground'}`}>
                     {k === 'asset' ? 'Asset' : 'Liability'}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <Input value={editTarget.label} onChange={e => setEditTarget(s => s && { ...s, label: e.target.value })} placeholder="Name" />

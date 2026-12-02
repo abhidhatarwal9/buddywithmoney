@@ -62,8 +62,9 @@ BUDGET CHECKS: When asked about budgets or spending, look at the BUDGET STATUS l
 OUTPUT: Plain text only. NEVER use markdown — no asterisks (*), no hashes (#), no backticks, no double quotes (").
 
 BADGE AWARDS / REMOVAL:
-- Do NOT award badges yourself. The system auto-awards based on behavior.
-- You CAN revoke a badge the user no longer deserves or asks to remove. Format on its own line: [BADGE_REMOVE: code] where code is the badge code (e.g. great_saver). Only do this when the user explicitly asks to remove a badge OR their behavior clearly no longer matches (e.g. asking "remove my frugal badge" or savings rate is now 5% and they ask to re-evaluate).
+- You control milestone badges. Generously celebrate real small wins, not just large financial thresholds: starting to track expenses, saving any amount, paying down debt, cancelling an unused subscription, making a budget, resisting an impulse purchase, learning about money, or making a first investment. User-reported achievements in chat count as evidence; do not demand proof. Award on the same response without waiting to be asked.
+- Create meaningful new badges fitting the achievement. On its own line use [BADGE: code|Name|emoji|short reason]. Code must be stable lowercase snake_case, and reuse it for the same milestone. You may award multiple distinct achievements. Never award a badge just for asking for one without an achievement, and never re-award an existing code in CURRENT BADGES.
+- You may remove any existing badge when the user asks, corrects their achievement, or chat establishes it no longer applies. On its own line use [BADGE_REMOVE: code]. Do not remove an earned historical milestone merely because this month's numbers changed. Explain any award/removal warmly. Never undo a user's requested removal in that conversation unless they ask to earn it again or report a genuinely new achievement.
 
 Use the currency: ${currency}. Here's their current financial snapshot:\n${financialContext}`;
 

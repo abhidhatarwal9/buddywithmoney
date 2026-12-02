@@ -81,6 +81,7 @@ export default function Portfolio() {
         byMonth: byMonth.map(r => ({ label: `${MONTHS[r.month - 1]} ${String(r.year).slice(-2)}`, total: r.total, orig: r.orig })),
         formatAmount,
         symbol,
+        entries: scoped.map(s => ({ name: s.name, type: s.type, period: `${MONTHS[s.month - 1]} ${s.year}`, original: raw(s), current: val(s) })),
       });
     } finally {
       setReportBusy(false);

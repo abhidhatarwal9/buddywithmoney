@@ -15,3 +15,10 @@
 ## Notes
 - Undo history is client-side (localStorage per user), capped at 50 actions. Transaction undo covers the transaction row itself, not the linked incoming/outgoing/ledger side effects.
 - Current Value: withdrawals (negative amounts) are never grown; gating happens inside project().
+
+## Current request
+- [ ] Full Net Worth item/category edit and removal controls
+- [ ] Phone-safe centered Current Value dropdown
+- [ ] Compact portfolio report, at most two pages with all details
+- [ ] Dashboard Net Worth total before Financial Health
+- [ ] AI milestone awards and chat-based badge removal

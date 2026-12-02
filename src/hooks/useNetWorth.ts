@@ -73,8 +73,7 @@ export function useNetWorthData() {
   const appSources: NetWorthAppSource[] = useMemo(() => {
     const byType = savingsByType(allSavings as any, (amt, month, year, type) => project(amt, month, year, type));
     return buildAppSources(byType, { lended: ledgerQ.data?.lended ?? 0, borrowed: ledgerQ.data?.borrowed ?? 0 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allSavings, ledgerQ.data]);
+  }, [allSavings, ledgerQ.data, project]);
 
   const rows: NetWorthRow[] = useMemo(
     () => buildNetWorthRows(appSources, items as unknown as NetWorthItemRecord[] | undefined),
@@ -86,6 +85,7 @@ export function useNetWorthData() {
 
   const upsertAppItem = useMutation({
     mutationFn: async (row: AppUpsert) => {
+      if (!user) throw new Error('Please sign in');
       const { data: existing } = await supabase
         .from('net_worth_items' as any)
         .select('id')
@@ -99,14 +99,16 @@ export function useNetWorthData() {
         if (row.included !== undefined) patch.included = row.included;
         if (row.amount !== undefined) patch.amount = row.amount;
         if (row.amount_override !== undefined) patch.amount_override = row.amount_override;
-        await supabase.from('net_worth_items' as any).update(patch as any).eq('id', (existing as any).id);
+        const { error } = await supabase.from('net_worth_items' as any).update(patch as any).eq('id', (existing as any).id);
+        if (error) throw error;
       } else {
-        await supabase.from('net_worth_items' as any).insert({
-          user_id: user!.id, source: 'app', item_key: row.item_key,
+        const { error } = await supabase.from('net_worth_items' as any).insert({
+          user_id: user.id, source: 'app', item_key: row.item_key,
           label: row.label ?? row.item_key, kind: row.kind ?? 'asset',
           amount: row.amount ?? 0, amount_override: row.amount_override ?? false,
           included: row.included ?? true,
         } as any);
+        if (error) throw error;
       }
     },
     onSuccess: invalidate,
@@ -114,8 +116,9 @@ export function useNetWorthData() {
 
   const addManual = useMutation({
     mutationFn: async (row: { label: string; kind: 'asset' | 'liability'; amount: number; included?: boolean }) => {
+      if (!user) throw new Error('Please sign in');
       const { data: ins, error } = await supabase.from('net_worth_items' as any).insert({
-        user_id: user!.id, source: 'manual', item_key: null,
+        user_id: user.id, source: 'manual', item_key: null,
         label: row.label, kind: row.kind, amount: row.amount, included: row.included ?? true,
       } as any).select().single();
       if (error) throw error;
