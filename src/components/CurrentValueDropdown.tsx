@@ -1,3 +1,6 @@
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogTrigger, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Sparkles, ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
@@ -13,10 +16,9 @@ export default function CurrentValueDropdown({ types, className = '' }: { types:
   const { getCat, setCat, isAnyOn } = useCurrentValue();
   const active = isAnyOn(types);
 
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
+  const mobile = useIsMobile();
+  const trigger = (
+        <Button variant="outline"
           className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold border transition active:scale-95 ${
             active
               ? 'bg-fuchsia-500/15 border-fuchsia-500/40 text-fuchsia-600 dark:text-fuchsia-400'
@@ -27,15 +29,9 @@ export default function CurrentValueDropdown({ types, className = '' }: { types:
           <Sparkles className="w-3.5 h-3.5" />
           Current Value
           <ChevronDown className="w-3 h-3" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="center"
-        collisionPadding={10}
-        className="w-72 max-w-[calc(100vw-1.5rem)] p-3 rounded-2xl"
-      >
-        <p className="text-xs font-bold text-foreground">Current Value</p>
-        <p className="text-[10px] text-muted-foreground mt-0.5">Grow each category's savings to today at its own return rate</p>
+        </Button>
+  );
+  const settings = (
         <div className="mt-2 max-h-72 overflow-y-auto divide-y divide-border/40">
           {types.map(t => {
             const cat = getCat(t);
@@ -67,6 +63,22 @@ export default function CurrentValueDropdown({ types, className = '' }: { types:
             );
           })}
         </div>
+  );
+  if (mobile) return (
+    <Dialog>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent data-current-value-settings className="w-80 max-w-[calc(100vw-1.5rem)] max-h-[80dvh] overflow-y-auto p-4 rounded-2xl" aria-describedby={undefined}>
+        <DialogTitle className="text-sm">Current Value</DialogTitle>
+        {settings}
+      </DialogContent>
+    </Dialog>
+  );
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent data-current-value-settings align="center" avoidCollisions collisionPadding={12} className="w-72 max-w-[calc(100vw-1.5rem)] p-3 rounded-2xl">
+        <p className="text-xs font-bold text-foreground">Current Value</p>
+        {settings}
       </PopoverContent>
     </Popover>
   );

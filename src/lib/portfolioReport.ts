@@ -383,12 +383,13 @@ export async function exportPortfolioReport(d: PortfolioReportData) {
     const monthRows = [...d.byMonth].reverse().map(m => [m.label, fmt(m.total), ...(d.cvOn ? [fmt(m.orig)] : [])]);
     const fittedTable = (head: string[], body: string[][], left: number, width: number) => {
       // Fit every row into the available page height rather than silently dropping history.
-      const fontSize = Math.min(8, 220 / Math.max(body.length + 2, 1) / 1.4);
-      const padding = Math.min(1.4, fontSize * 0.15);
+      const rowHeight = 238 / Math.max(body.length + 1, 1);
+      const fontSize = Math.min(9, rowHeight / 0.65);
+      const padding = Math.max(0, (rowHeight - fontSize * 0.405) / 2);
       autoTable(doc, {
         startY: 30, head: [head], body, tableWidth: width,
         theme: 'grid',
-        styles: { font: 'helvetica', fontSize, cellPadding: padding, overflow: 'ellipsize', textColor: [51,65,85], lineWidth: 0.1 },
+        styles: { font: 'helvetica', fontSize, cellPadding: padding, minCellHeight: rowHeight, overflow: 'ellipsize', textColor: [51,65,85], lineWidth: 0.1 },
         headStyles: { fillColor: [79,70,229], textColor: 255, fontStyle: 'bold' },
         alternateRowStyles: { fillColor: [248,250,252] },
         margin: { left, right: 210 - left - width, bottom: 20 },

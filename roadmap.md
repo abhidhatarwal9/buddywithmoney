@@ -17,8 +17,9 @@
 - Current Value: withdrawals (negative amounts) are never grown; gating happens inside project().
 
 ## Current request
-- [ ] Full Net Worth item/category edit and removal controls
-- [ ] Phone-safe centered Current Value dropdown
-- [ ] Compact portfolio report, at most two pages with all details
-- [ ] Dashboard Net Worth total before Financial Health
-- [ ] AI milestone awards and chat-based badge removal
+- [x] Full Net Worth item/category edit and removal controls
+- [x] Phone-safe centered Current Value dropdown
+- [x] Compact portfolio report, at most two pages with all details
+- [x] Dashboard Net Worth total before Financial Health
+- [x] AI milestone awards and chat-based badge removal
+- Signed-in UI and live AI chat checks were unavailable: own-account sign-in failed and temporary test-user creation was declined. Pure logic tests passed; report and dropdown were exercised independently in the browser.

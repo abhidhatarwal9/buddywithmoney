@@ -163,7 +163,7 @@
 
   /* Make all radix dialogs keyboard-safe on mobile: dock to top with safe-area padding */
   @media (max-width: 640px) {
-    [role="dialog"][data-state="open"] {
+    [role="dialog"][data-state="open"]:not([data-current-value-settings]) {
       top: 1rem !important;
       transform: translate(-50%, 0) !important;
       max-height: 85svh !important;
