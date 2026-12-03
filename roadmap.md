@@ -17,6 +17,10 @@
 - Current Value: withdrawals (negative amounts) are never grown; gating happens inside project().
 
 ## Current request
+- [ ] Add user-controlled page visibility and make dashboard/card calculations respect disabled pages
+- [ ] Remove explanatory microcopy from cards across the requested finance views
+- [ ] Remove Smart Alerts from Financial Health and preserve custom ledgers when deleting month-specific records
+- [ ] Extend undo/redo coverage to edits across every app page
 - [x] Full Net Worth item/category edit and removal controls
 - [x] Phone-safe centered Current Value dropdown
 - [x] Compact portfolio report, at most two pages with all details
