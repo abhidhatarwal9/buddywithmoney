@@ -661,6 +661,25 @@ export type Database = {
           },
         ]
       }
+      user_page_settings: {
+        Row: {
+          enabled_pages: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled_pages?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled_pages?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
