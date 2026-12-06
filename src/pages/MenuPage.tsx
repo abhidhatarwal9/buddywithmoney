@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrency, CURRENCIES } from '@/contexts/CurrencyContext';
 import { useTheme } from '@/hooks/useTheme';
 import {
-  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock, FlaskConical, Undo2,
+  User, Award, Globe, Moon, Sun, Heart, Trash2, LogOut, FileSpreadsheet, FileText, ChevronRight, ShieldAlert, Palette, Users, Lock, FlaskConical, Undo2, LayoutGrid,
 } from 'lucide-react';
 import AppLockDialog from '@/components/AppLockDialog';
 import { Switch } from '@/components/ui/switch';
@@ -114,6 +114,7 @@ export default function MenuPage() {
     <DetailPageShell title="Menu" closeTo="/">
       <div className="space-y-2.5">
         <Row icon={User} label="Profile" onClick={() => nav('/profile')} />
+        <Row icon={LayoutGrid} label="Pages" onClick={() => nav('/menu/pages')} />
         {features.friends && <Row icon={Users} label="Friends" onClick={() => nav('/friends')} />}
         <Row icon={Award} label="Badges" onClick={() => setBadgesOpen(true)} />
         <Row icon={Globe} label={`Currency (${currency.code})`} onClick={() => setCurrencyOpen(v => !v)} />

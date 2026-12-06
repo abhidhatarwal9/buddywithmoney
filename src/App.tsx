@@ -9,6 +9,8 @@ import { CurrencyProvider } from "@/contexts/CurrencyContext";
 import { MonthYearProvider } from "@/contexts/MonthYearContext";
 import { BetaFeaturesProvider } from "@/contexts/BetaFeaturesContext";
 import { CurrentValueProvider } from "@/contexts/CurrentValueContext";
+import { PageAccessProvider, usePageAccess } from "@/contexts/PageAccessContext";
+import { pageForPath } from "@/lib/pageSettings";
 import { useLedgerFlagsSync } from "@/hooks/useLedgerFlagsSync";
 // Keeps the ledger month flags (settled / hidden) synced from the cloud app-wide.
 const LedgerFlagsSync = () => { useLedgerFlagsSync(); return null; };
@@ -52,6 +54,7 @@ import ShareSetup from "@/pages/ShareSetup";
 import UnsettledInbox from "@/pages/UnsettledInbox";
 import FriendsActivity from "@/pages/FriendsActivity";
 import UndoHistory from "@/pages/UndoHistory";
+import PageSettingsPage from "@/pages/PageSettings";
 import { actionHistoryUser } from "@/lib/actionHistory";
 
 import WelcomeSplash from "@/components/WelcomeSplash";
@@ -72,7 +75,16 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
   if (loading) return <div className="flex items-center justify-center min-h-screen"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
   if (!user) return <Navigate to="/auth" replace />;
-  return <AppLayout>{children}</AppLayout>;
+  return <PageAvailabilityGate><AppLayout>{children}</AppLayout></PageAvailabilityGate>;
+};
+
+const PageAvailabilityGate = ({ children }: { children: React.ReactNode }) => {
+  const { pathname } = useLocation();
+  const { loading, isEnabled } = usePageAccess();
+  const page = pageForPath(pathname);
+  if (loading) return <div className="flex items-center justify-center min-h-screen"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
+  if (page && !isEnabled(page)) return <Navigate to="/" replace />;
+  return children;
 };
 
 const App = () => (
@@ -80,6 +92,7 @@ const App = () => (
     <BrowserRouter>
       <ScrollToTop />
       <AuthProvider>
+        <PageAccessProvider>
         <ActionHistorySync />
         <LedgerFlagsSync />
         <AppLock>
@@ -100,6 +113,7 @@ const App = () => (
                 <Route path="/budget/new" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/budget/:id" element={<ProtectedRoute><BudgetEntryForm /></ProtectedRoute>} />
                 <Route path="/menu" element={<ProtectedRoute><MenuPage /></ProtectedRoute>} />
+                <Route path="/menu/pages" element={<ProtectedRoute><PageSettingsPage /></ProtectedRoute>} />
                 <Route path="/menu/beta" element={<ProtectedRoute><BetaFeaturesPage /></ProtectedRoute>} />
                 <Route path="/menu/undo" element={<ProtectedRoute><UndoHistory /></ProtectedRoute>} />
                 <Route path="/trips" element={<ProtectedRoute><TripsPage /></ProtectedRoute>} />
@@ -144,6 +158,7 @@ const App = () => (
           </MonthYearProvider>
         </CurrencyProvider>
         </AppLock>
+        </PageAccessProvider>
       </AuthProvider>
     </BrowserRouter>
   </QueryClientProvider>

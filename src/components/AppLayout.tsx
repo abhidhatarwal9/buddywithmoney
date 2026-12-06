@@ -2,7 +2,7 @@
 
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Wallet, ArrowDownCircle, ArrowRightLeft, ArrowUpCircle, PiggyBank, Menu, Moon, Sun } from 'lucide-react';
+import { Wallet, ArrowDownCircle, ArrowUpCircle, PiggyBank, Menu, Moon, Sun } from 'lucide-react';
 import ClearDataDialog from '@/components/ClearDataDialog';
 import { cn } from '@/lib/utils';
 import { useSalaryBudget, useIncoming, useOutgoing, useTransactions, useActualByCategory } from '@/hooks/useBudgetData';
@@ -14,13 +14,12 @@ import { useState, useEffect } from 'react';
 import BadgesDialog, { type BadgeDef } from '@/components/BadgesDialog';
 import FloatingCalculator from '@/components/FloatingCalculator';
 import { useBetaFeatures } from '@/contexts/BetaFeaturesContext';
+import { usePageAccess } from '@/contexts/PageAccessContext';
 
 const tabs = [
-  { path: '/budget', label: 'Budget', icon: Wallet },
-  { path: '/savings', label: 'Save', icon: PiggyBank },
-  { path: '/transactions', label: 'Txns', icon: ArrowRightLeft },
-  { path: '/incoming', label: 'In', icon: ArrowDownCircle },
-  { path: '/outgoing', label: 'Out', icon: ArrowUpCircle },
+  { key: 'savings', path: '/savings', label: 'Save', icon: PiggyBank },
+  { key: 'incoming', path: '/incoming', label: 'In', icon: ArrowDownCircle },
+  { key: 'outgoing', path: '/outgoing', label: 'Out', icon: ArrowUpCircle },
 ];
 
 const SYSTEM_BADGE_CHECKS: Record<string, (ctx: any) => boolean> = {
@@ -38,6 +37,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { month, year, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
+  const { isEnabled } = usePageAccess();
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
   const outgoing = useOutgoing(month, year);
@@ -53,14 +53,16 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   useSwipeNavigation();
 
   // Compute badge context
-  const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
-  const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
-  const totalIncoming = incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0;
-  const totalSavingsVal = savings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
-  const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
-  const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
+  const totalPlanned = isEnabled('budget') ? budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0 : 0;
+  const totalActual = isEnabled('budget') && isEnabled('transactions') ? Object.values(actualMap).reduce((s, v) => s + v, 0) : 0;
+  const totalIncoming = isEnabled('incoming') ? incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0 : 0;
+  const totalSavingsVal = isEnabled('savings') ? savings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0 : 0;
+  const emergencyFund = isEnabled('savings') ? allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0) || 0 : 0;
+  const totalVariance = isEnabled('budget') && isEnabled('transactions')
+    ? budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0
+    : 0;
   const savingsRate = totalPlanned > 0 ? (totalSavingsVal / totalPlanned) * 100 : 0;
-  const savingsTypeCount = new Set(savings.data?.filter(s => s.type !== 'Emergency Fund').map(s => s.type)).size;
+  const savingsTypeCount = isEnabled('savings') ? new Set(savings.data?.filter(s => s.type !== 'Emergency Fund').map(s => s.type)).size : 0;
 
   const badgeCtx = { totalVariance, totalPlanned, savingsRate, totalSavings: totalSavingsVal, savingsTypeCount, emergencyFund, totalIncoming, totalActual };
 
@@ -124,7 +126,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <nav className="fixed bottom-0 left-0 right-0 z-30">
         <div className="bg-card/80 backdrop-blur-xl border-t border-border/50" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="flex justify-around items-center max-w-lg mx-auto py-1">
-            {tabs.map(({ path, label, icon: Icon }) => {
+            {tabs.filter(({ key }) => isEnabled(key)).map(({ path, label, icon: Icon }) => {
               const active = location.pathname === path;
               return (
                 <button

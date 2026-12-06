@@ -1,17 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { usePageAccess } from '@/contexts/PageAccessContext';
 
-const NAV_PAGES = ['/budget', '/savings', '/transactions', '/incoming', '/outgoing'];
+const NAV_PAGES = [
+  { key: 'savings', path: '/savings' },
+  { key: 'incoming', path: '/incoming' },
+  { key: 'outgoing', path: '/outgoing' },
+] as const;
 
 export function useSwipeNavigation() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { settings } = usePageAccess();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const EDGE_THRESHOLD = 40; // px from edge
   const SWIPE_MIN = 80;
 
   useEffect(() => {
-    const currentIdx = NAV_PAGES.indexOf(location.pathname);
+    const availablePages = NAV_PAGES.filter(({ key }) => settings[key]);
+    const currentIdx = availablePages.findIndex(({ path }) => path === location.pathname);
     if (currentIdx === -1) return;
 
     const handleTouchStart = (e: TouchEvent) => {
@@ -32,9 +39,9 @@ export function useSwipeNavigation() {
       if (Math.abs(dx) < SWIPE_MIN || dy > Math.abs(dx)) return;
 
       if (dx > 0 && currentIdx > 0) {
-        navigate(NAV_PAGES[currentIdx - 1]);
-      } else if (dx < 0 && currentIdx < NAV_PAGES.length - 1) {
-        navigate(NAV_PAGES[currentIdx + 1]);
+        navigate(availablePages[currentIdx - 1].path);
+      } else if (dx < 0 && currentIdx < availablePages.length - 1) {
+        navigate(availablePages[currentIdx + 1].path);
       }
     };
 
@@ -44,5 +51,5 @@ export function useSwipeNavigation() {
       window.removeEventListener('touchstart', handleTouchStart);
       window.removeEventListener('touchend', handleTouchEnd);
     };
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, settings.savings, settings.incoming, settings.outgoing]);
 }
