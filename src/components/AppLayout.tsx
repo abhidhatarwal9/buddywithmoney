@@ -20,7 +20,7 @@ const tabs = [
   { key: 'savings', path: '/savings', label: 'Save', icon: PiggyBank },
   { key: 'incoming', path: '/incoming', label: 'In', icon: ArrowDownCircle },
   { key: 'outgoing', path: '/outgoing', label: 'Out', icon: ArrowUpCircle },
-];
+] as const;
 
 const SYSTEM_BADGE_CHECKS: Record<string, (ctx: any) => boolean> = {
   good_budgeter: ctx => ctx.totalVariance >= 0 && ctx.totalPlanned > 0,
