@@ -5,7 +5,7 @@
 
 import { supabase } from '@/integrations/supabase/client';
 
-export type LedgerMonthFlag = 'hidden' | 'settled';
+export type LedgerMonthFlag = 'hidden' | 'settled' | 'removed';
 
 export const LEDGER_FLAGS_CHANGED = 'ledger-flags-changed';
 
@@ -79,7 +79,7 @@ function readCacheIntoStore() {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key) continue;
-      const m = key.match(/^ledger_(settled|hidden)_(.+?)_(\d{4})_(\d{1,2})$/);
+      const m = key.match(/^ledger_(settled|hidden|removed)_(.+?)_(\d{4})_(\d{1,2})$/);
       if (m && localStorage.getItem(key) === '1') {
         store.set(sk(m[2], Number(m[3]), Number(m[4]), m[1] as LedgerMonthFlag), true);
       }
@@ -94,7 +94,7 @@ function collectLegacyFlags(): FlagRow[] {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key) continue;
-      const m = key.match(/^ledger_(settled|hidden)_(.+?)_(\d{4})_(\d{1,2})$/);
+      const m = key.match(/^ledger_(settled|hidden|removed)_(.+?)_(\d{4})_(\d{1,2})$/);
       if (m && localStorage.getItem(key) === '1') {
         rows.push({ ledger_id: m[2], year: Number(m[3]), month: Number(m[4]), flag: m[1] as LedgerMonthFlag, value: true });
       }

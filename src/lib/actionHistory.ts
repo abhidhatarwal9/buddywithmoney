@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { setFlag, type LedgerMonthFlag } from '@/lib/ledgerMonthFlags';
 
 /**
  * Client-side action history for undo/redo (max 50 moves, per user, localStorage-backed).
@@ -12,7 +13,8 @@ import { supabase } from '@/integrations/supabase/client';
 export type Op =
   | { kind: 'insert'; table: string; row: Record<string, any> }
   | { kind: 'update'; table: string; id: string; set: Record<string, any>; prev: Record<string, any> }
-  | { kind: 'delete'; table: string; row: Record<string, any> };
+  | { kind: 'delete'; table: string; row: Record<string, any> }
+  | { kind: 'ledger_flag'; ledgerId: string; year: number; month: number; flag: LedgerMonthFlag; value: boolean };
 
 export type Ops = Op | Op[];
 
@@ -54,6 +56,7 @@ function rowName(table: string, row: Record<string, any> | undefined): string {
 export function describeOps(ops: Ops): string {
   const list = Array.isArray(ops) ? ops : [ops];
   if (list.length === 0) return 'No changes';
+  if (list.every(op => op.kind === 'ledger_flag')) return `${list.length > 1 ? 'Updated' : 'Updated'} month-specific ledger setting`;
   const counts: Record<string, number> = { insert: 0, update: 0, delete: 0 };
   for (const op of list) counts[op.kind] += 1;
   const parts: string[] = [];
@@ -146,7 +149,9 @@ export function recordAction(label: string, forward: Ops, inverse: Ops) {
 async function applyOps(ops: Ops) {
   const list = Array.isArray(ops) ? ops : [ops];
   for (const op of list) {
-    if (op.kind === 'insert') {
+    if (op.kind === 'ledger_flag') {
+      setFlag(op.flag, op.ledgerId, op.year, op.month, op.value);
+    } else if (op.kind === 'insert') {
       const { error } = await supabase.from(op.table as any).insert(op.row as any);
       if (error) throw error;
     } else if (op.kind === 'update') {

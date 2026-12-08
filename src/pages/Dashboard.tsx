@@ -7,8 +7,7 @@ import { useCurrency } from '@/contexts/CurrencyContext';
 import { useMonthYear } from '@/contexts/MonthYearContext';
 import { useCurrentValue } from '@/contexts/CurrentValueContext';
 import { Card, CardContent } from '@/components/ui/card';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, AlertTriangle, PiggyBank, Receipt, Activity, Banknote, Shield, Award, ChevronDown, Scale } from 'lucide-react';
+import { TrendingDown, Wallet, ArrowDownCircle, ArrowUpCircle, PiggyBank, Receipt, Activity, Banknote, Shield, Award, Scale } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -19,6 +18,8 @@ import { useBadges } from '@/hooks/useBadges';
 import { useNetWorthSummary } from '@/hooks/useNetWorth';
 import { useCustomLedgers } from '@/hooks/useCustomLedgers';
 import { getFlaggedIds } from '@/lib/ledgerMonthFlags';
+import { usePageAccess } from '@/contexts/PageAccessContext';
+import { calculateDashboardTotals } from '@/lib/pageSettings';
 
 const COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(0, 72%, 51%)', 'hsl(280, 60%, 55%)', 'hsl(180, 60%, 50%)'];
 const SAVINGS_COLORS = ['hsl(217, 91%, 60%)', 'hsl(152, 60%, 52%)', 'hsl(38, 92%, 50%)', 'hsl(280, 60%, 55%)', 'hsl(0, 72%, 51%)', 'hsl(180, 60%, 50%)', 'hsl(330, 60%, 55%)'];
@@ -54,10 +55,10 @@ function detectSavingsFromTransactions(transactions: any[] | undefined): Record<
 const Dashboard = () => {
   const nav = useNavigate();
   const { month, year, setMonth, setYear, useCycle, salaryDate, cycleStart, cycleEnd } = useMonthYear();
+  const { settings: pageSettings, isEnabled } = usePageAccess();
   const { formatAmount } = useCurrency();
   const [hideAmounts, setHideAmounts] = useState(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [showAlerts, setShowAlerts] = useState(false);
 
   const budget = useSalaryBudget(month, year);
   const incoming = useIncoming(month, year);
@@ -71,11 +72,7 @@ const Dashboard = () => {
   const borrowed = useLedger('borrowed', dashWinStart, dashWinEnd);
   const actualMap = useActualByCategory(transactions.data);
 
-  const prevMonth = month === 1 ? 12 : month - 1;
-  const prevYear = month === 1 ? year - 1 : year;
-  const prevSavings = useSavings(prevMonth, prevYear);
-  const prevTransactions = useTransactions(prevMonth, prevYear);
-  const prevActualMap = useActualByCategory(prevTransactions.data);
+  const dashboardActualMap = isEnabled('transactions') ? actualMap : {};
 
   // Custom ledger totals for current window — to match Incoming/Outgoing pages.
   // EMI ledger is recurring and intentionally excluded from dashboard outgoing total.
@@ -91,12 +88,13 @@ const Dashboard = () => {
   ];
   const monthHiddenIds = getFlaggedIds('hidden', allLedgerIds, year, month);
   const monthSettledIds = getFlaggedIds('settled', allLedgerIds, year, month);
+  const monthRemovedIds = getFlaggedIds('removed', allLedgerIds, year, month);
   const syncedIds = new Set<string>([
     ...((outLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
     ...((inLedgersDash.data || []).filter(l => l.synced).map(l => l.id)),
   ]);
   const ledgerTotalsQ = useQuery({
-    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...monthHiddenIds].sort().join(','), [...monthSettledIds].sort().join(','), [...syncedIds].sort().join(',')],
+    queryKey: ['custom_ledger_totals_dash', __dashUser?.id, fmtD(dashWinStart), fmtD(dashWinEnd), emiLedgerId || 'noemi', [...monthHiddenIds].sort().join(','), [...monthSettledIds].sort().join(','), [...monthRemovedIds].sort().join(','), [...syncedIds].sort().join(',')],
     queryFn: async () => {
       // Windowed entries (non-synced, non-hidden, non-EMI)
       const { data: windowed, error } = await supabase.from('ledger_entries' as any)
@@ -118,6 +116,7 @@ const Dashboard = () => {
         if (r.is_settled) return;
         if (monthSettledIds.has(r.custom_ledger_id)) return;
         if (monthHiddenIds.has(r.custom_ledger_id)) return;
+        if (monthRemovedIds.has(r.custom_ledger_id)) return;
         if (emiLedgerId && r.custom_ledger_id === emiLedgerId) return;
         if (r.ledger_type === 'lended') inSum += Number(r.amount);
         else if (r.ledger_type === 'borrowed') outSum += Number(r.amount);
@@ -156,13 +155,19 @@ const Dashboard = () => {
   }, []);
   const emiInclusion = includeEmi ? (emiTotalQ.data || 0) : 0;
 
-  const totalPlanned = budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0;
-  const totalActual = Object.values(actualMap).reduce((s, v) => s + v, 0);
-  const totalIncoming = (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal;
-  const totalOutgoing = (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal + emiInclusion;
-  const remainingBalance = totalIncoming - totalOutgoing;
-  const totalVariance = budget.data?.reduce((s, r) => s + (Number(r.planned) - (actualMap[r.source] || 0)), 0) || 0;
-  const moneyCanSpend = remainingBalance - totalVariance;
+  const dashboardTotals = calculateDashboardTotals(pageSettings, {
+    incoming: (incoming.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customInTotal,
+    outgoing: (outgoing.data?.reduce((s, r) => s + Number(r.amount), 0) || 0) + customOutTotal + emiInclusion,
+    planned: budget.data?.reduce((s, r) => s + Number(r.planned), 0) || 0,
+    spent: Object.values(dashboardActualMap).reduce((s, v) => s + v, 0),
+  });
+  const totalPlanned = dashboardTotals.planned;
+  const totalActual = dashboardTotals.spent;
+  const totalIncoming = dashboardTotals.incoming;
+  const totalOutgoing = dashboardTotals.outgoing;
+  const remainingBalance = dashboardTotals.remaining;
+  const totalVariance = dashboardTotals.budgetRemaining ?? 0;
+  const moneyCanSpend = dashboardTotals.moneyToSpend;
 
   const cv = useCurrentValue();
   const projectAmt = (r: { amount_invested: number | string; month: number; year: number; type: string }) => {
@@ -176,18 +181,18 @@ const Dashboard = () => {
       manualSavingsByType[s.type] = (manualSavingsByType[s.type] || 0) + projectAmt(s);
     }
   });
-  const txSavings = detectSavingsFromTransactions(transactions.data);
+  const txSavings = isEnabled('transactions') ? detectSavingsFromTransactions(transactions.data) : {};
   const mergedSavingsByType: Record<string, number> = { ...manualSavingsByType };
   for (const [type, amount] of Object.entries(txSavings)) {
     mergedSavingsByType[type] = (mergedSavingsByType[type] || 0) + amount;
   }
-  const totalSavings = Object.values(mergedSavingsByType).reduce((s, v) => s + v, 0);
+  const totalSavings = isEnabled('savings') ? Object.values(mergedSavingsByType).reduce((s, v) => s + v, 0) : 0;
   const origTotalSavings = (savings.data || []).filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + Number(r.amount_invested), 0)
     + Object.values(txSavings).reduce((s, v) => s + v, 0);
   const prevTotalSavings = prevSavings.data?.reduce((s, r) => s + Number(r.amount_invested), 0) || 0;
 
-  const emergencyFund = allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + projectAmt(r), 0) || 0;
-  const allTimeInvestment = allSavings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + projectAmt(r), 0) || 0;
+  const emergencyFund = isEnabled('savings') ? allSavings.data?.filter(s => s.type === 'Emergency Fund').reduce((s, r) => s + projectAmt(r), 0) || 0 : 0;
+  const allTimeInvestment = isEnabled('savings') ? allSavings.data?.filter(s => s.type !== 'Emergency Fund').reduce((s, r) => s + projectAmt(r), 0) || 0 : 0;
   const invCvOn = cv.isAnyOn((allSavings.data || []).filter(s => s.type !== 'Emergency Fund').map(s => s.type));
 
   // Monthly salary from profile → drives investment %
@@ -203,25 +208,9 @@ const Dashboard = () => {
   // Investment % = THIS MONTH investments / monthly salary
   const investmentPct = monthlySalary > 0 ? (totalSavings / monthlySalary) * 100 : 0;
 
-  const overBudgetCategories = budget.data?.filter(r => (actualMap[r.source] || 0) > Number(r.planned) && Number(r.planned) > 0) || [];
-  const alerts: string[] = [];
-  if (prevTotalSavings > 0 && totalSavings < prevTotalSavings) alerts.push('You saved less this month than last month.');
-  overBudgetCategories.forEach(r => {
-    // Only alert for non-good categories
-    if (!GOOD_SPENDING.has(r.source.toLowerCase())) {
-      alerts.push(`You crossed your budget in ${r.source}.`);
-    }
-  });
-  Object.entries(actualMap).forEach(([cat, amount]) => {
-    const prev = prevActualMap[cat] || 0;
-    if (prev > 0 && amount > prev * 1.2 && !GOOD_SPENDING.has(cat.toLowerCase())) {
-      alerts.push(`Your ${cat} spending increased by ${Math.round(((amount - prev) / prev) * 100)}%.`);
-    }
-  });
-
   const savingsRate = totalPlanned > 0 ? (totalSavings / totalPlanned) * 100 : 0;
-  const categoryData = Object.entries(actualMap).map(([name, value]) => ({ name, value }));
-  const barData = budget.data?.map(r => ({ name: r.source, Planned: Number(r.planned), Spent: actualMap[r.source] || 0 })) || [];
+  const categoryData = Object.entries(dashboardActualMap).map(([name, value]) => ({ name, value }));
+  const barData = dashboardTotals.showBudgetRemaining ? budget.data?.map(r => ({ name: r.source, Planned: Number(r.planned), Spent: dashboardActualMap[r.source] || 0 })) || [] : [];
   const savingsPieData = Object.entries(mergedSavingsByType).filter(([, v]) => v > 0).map(([name, value]) => ({ name, value }));
 
   const displayAmount = (val: number, canHide = false) => {
@@ -232,9 +221,9 @@ const Dashboard = () => {
   const totalExpenses = categoryData.reduce((s, d) => s + d.value, 0);
 
   // Categorize spending into "good" vs "discretionary" for AI
-  const goodSpendingTotal = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).reduce((s, [, v]) => s + v, 0);
+  const goodSpendingTotal = Object.entries(dashboardActualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).reduce((s, [, v]) => s + v, 0);
   const discretionarySpending = totalActual - goodSpendingTotal;
-  const goodSpendingList = Object.entries(actualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ') || 'none';
+  const goodSpendingList = Object.entries(dashboardActualMap).filter(([k]) => GOOD_SPENDING.has(k.toLowerCase())).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ') || 'none';
 
   // Cycle / time-of-month context for AI
   const today = new Date();
@@ -247,7 +236,7 @@ const Dashboard = () => {
   const dailySafeSpend = daysRemaining > 0 ? remainingBalance / daysRemaining : 0;
 
   // Budget status per category for AI checks
-  const budgetStatusLines = (budget.data || []).map(r => {
+  const budgetStatusLines = (isEnabled('budget') && isEnabled('transactions') ? budget.data || [] : []).map(r => {
     const planned = Number(r.planned);
     const spent = actualMap[r.source] || 0;
     if (planned <= 0) return null;
@@ -257,7 +246,7 @@ const Dashboard = () => {
   }).filter(Boolean).join('; ') || 'No budgets set';
 
   // Top recent transaction categories (what they're actually buying)
-  const recentTxSummary = (transactions.data || []).slice(0, 8).map(t => `${t.category_name} ${formatAmount(Number(t.amount))}`).join(', ') || 'no recent transactions';
+  const recentTxSummary = isEnabled('transactions') ? (transactions.data || []).slice(0, 8).map(t => `${t.category_name} ${formatAmount(Number(t.amount))}`).join(', ') || 'no recent transactions' : 'transactions are disabled';
 
   const badges = useBadges();
   const earnedBadges = badges.data || [];
@@ -265,7 +254,7 @@ const Dashboard = () => {
 
   const incomeRatio = totalIncoming > 0 ? (discretionarySpending / totalIncoming) * 100 : 0;
 
-  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(borrowed.total)}, Lended: ${formatAmount(lended.total)}.
+  const financialContext = `Income: ${formatAmount(totalIncoming)}, Outgoing: ${formatAmount(totalOutgoing)}, Remaining Balance: ${formatAmount(remainingBalance)}, Budget Planned: ${formatAmount(totalPlanned)}, Budget Spent: ${formatAmount(totalActual)}, Budget Remaining: ${formatAmount(totalVariance)}, Total Savings: ${formatAmount(totalSavings)}, Emergency Fund: ${formatAmount(emergencyFund)}, Savings Rate: ${savingsRate.toFixed(1)}%, Borrowed: ${formatAmount(isEnabled('outgoing') ? borrowed.total : 0)}, Lended: ${formatAmount(isEnabled('incoming') ? lended.total : 0)}.
 CYCLE INFO: ${useCycle && salaryDate ? `Salary cycle (day ${salaryDate} of month). ` : 'Calendar month. '}Cycle length: ${totalCycleDays} days. Days elapsed: ${daysElapsed}. Days remaining until next salary/cycle: ${daysRemaining}. Safe daily spend remaining: ${formatAmount(dailySafeSpend)}/day.
 BUDGET STATUS: ${budgetStatusLines}.
 GOOD SPENDING (investments, rent, utilities, health, education etc.) totalling ${formatAmount(goodSpendingTotal)}: ${goodSpendingList}.
@@ -273,7 +262,7 @@ Discretionary spending: ${formatAmount(discretionarySpending)} (${incomeRatio.to
 Recent transactions: ${recentTxSummary}.
 All categories breakdown: ${Object.entries(actualMap).map(([k, v]) => `${k}: ${formatAmount(v)}`).join(', ')}.
 CURRENT BADGES: ${earnedBadges.map(b => `${b.code} (${b.name})`).join(', ') || 'none'}.
-Alerts: ${alerts.join('; ') || 'None'}.`;
+`;
 
   // Personalized greeting that changes by hour + activity (rotates several times a day)
   const profileNameQ = useQuery({
@@ -294,25 +283,23 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
     else if (monthlySalary > 0) variants.push(`${tod}, ${name}! Savings rate is ${investmentPct.toFixed(0)}% — let's get it higher.`);
     else variants.push(`${tod}, ${name}! Set your salary in Profile so I can coach you better.`);
 
-    if (alerts.length > 0) variants.push(`Hey ${name}, ${alerts.length} smart alert${alerts.length > 1 ? 's' : ''} need your attention today.`);
     if (remainingBalance < 0) variants.push(`${name}, you're ${formatAmount(Math.abs(remainingBalance))} in the red — let's tighten things up.`);
     else variants.push(`${name}, you have ${formatAmount(remainingBalance)} left for the rest of the cycle (${daysRemaining}d).`);
     if (totalSavings > 0) variants.push(`Nice — ${formatAmount(totalSavings)} parked into savings this month, ${name}. Keep stacking.`);
-    if ((transactions.data || []).length === 0) variants.push(`${name}, no transactions logged yet this cycle. Add one to keep tracking sharp.`);
+    if (isEnabled('transactions') && (transactions.data || []).length === 0) variants.push(`${name}, no transactions logged yet this cycle. Add one to keep tracking sharp.`);
 
     const seed = hour + (new Date().getDate() * 7);
     return variants[seed % variants.length];
-  }, [profileNameQ.data, investmentPct, monthlySalary, alerts.length, remainingBalance, daysRemaining, totalSavings, transactions.data, formatAmount]);
+  }, [profileNameQ.data, investmentPct, monthlySalary, remainingBalance, daysRemaining, totalSavings, transactions.data, formatAmount, isEnabled]);
 
 
   // Cards in the requested order
   const stats = [
-    { label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true },
-    { label: 'Planned Budget', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false },
-    { label: 'Outgoing Balance', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive', hideable: true },
-    { label: 'Budget Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false },
-    { label: 'Balance Remaining', value: remainingBalance, icon: Wallet, color: remainingBalance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
-    { label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false },
+    ...(isEnabled('incoming') ? [{ label: 'Incoming Balance', value: totalIncoming, icon: ArrowDownCircle, color: 'text-emerald-500', hideable: true }] : []),
+    ...(dashboardTotals.showPlanned ? [{ label: 'Planned Budget', value: totalPlanned, icon: PiggyBank, color: 'text-primary', hideable: false }] : []),
+    ...(isEnabled('outgoing') ? [{ label: 'Outgoing Balance', value: totalOutgoing, icon: ArrowUpCircle, color: 'text-destructive', hideable: true }] : []),
+    ...(dashboardTotals.showSpent ? [{ label: 'Budget Spent', value: totalActual, icon: Receipt, color: 'text-amber-500', hideable: false }] : []),
+    ...(dashboardTotals.showBudgetRemaining ? [{ label: 'Budget Remaining', value: totalVariance, icon: TrendingDown, color: totalVariance >= 0 ? 'text-emerald-500' : 'text-destructive', hideable: false }] : []),
   ];
 
   return (
@@ -352,7 +339,7 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
       </Card>
 
       <div className="grid grid-cols-2 gap-3">
-        <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
+        {isEnabled('savings') && <Card className="border-0 shadow-md bg-gradient-to-br from-indigo-500/10 to-blue-500/10 dark:from-indigo-900/20 dark:to-blue-900/20 transition-all duration-300 hover:shadow-lg press-soft rounded-2xl">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-1">
               <div className="w-8 h-8 rounded-lg bg-indigo-500/20 flex items-center justify-center"><Shield className="w-4 h-4 text-indigo-500" /></div>
@@ -360,9 +347,9 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
             </div>
             <p className="text-lg font-bold text-indigo-500">{hideAmounts ? '••••••' : formatAmount(emergencyFund)}</p>
           </CardContent>
-        </Card>
+        </Card>}
 
-        <button
+        {isEnabled('savings') && <button
           onClick={() => nav('/investments')}
           className="text-left rounded-2xl border-0 shadow-md bg-gradient-to-br from-teal-500/10 to-cyan-500/10 dark:from-teal-900/20 dark:to-cyan-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.97] press-soft p-4"
         >
@@ -371,11 +358,11 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
             <p className="text-[11px] text-muted-foreground">{invCvOn ? 'Investments · Current Value' : 'Investments'}</p>
           </div>
           <p className="text-lg font-bold text-teal-600">{hideAmounts ? '••••••' : formatAmount(allTimeInvestment)}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">Tap to view breakdown →</p>
         </button>
+        }
       </div>
 
-      <button
+      {isEnabled('savings') && <button
         onClick={() => nav('/net-worth')}
         className="w-full text-left border-0 shadow-md bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-cyan-500/10 dark:from-emerald-900/20 dark:to-teal-900/20 transition-all duration-300 hover:shadow-lg active:scale-[0.99] press-soft rounded-2xl p-5 block"
       >
@@ -386,8 +373,8 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
             <p className="text-2xl font-bold text-emerald-500">{hideAmounts ? '••••••' : formatAmount(netWorth.net)}</p>
           </div>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1">Assets {formatAmount(netWorth.assets)} · Liabilities {formatAmount(netWorth.liabilities)} — tap to edit</p>
       </button>
+      }
 
       <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-indigo-50/30 dark:to-indigo-950/20 rounded-2xl">
         <CardContent className="p-4 space-y-3">
@@ -395,33 +382,12 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           <div className="text-center py-1">
             <p className="text-[11px] text-muted-foreground">Monthly Savings Rate</p>
             <p className={`text-3xl font-extrabold ${investmentPct >= 20 ? 'text-emerald-500' : investmentPct >= 10 ? 'text-amber-500' : 'text-destructive'}`}>{investmentPct.toFixed(1)}%</p>
-            <p className="text-[10px] text-muted-foreground">of monthly salary invested this month</p>
           </div>
-          <p className="text-xs text-muted-foreground text-center">
-            {investmentPct >= 30 ? '🌟 Excellent! You\'re saving like a pro.' : investmentPct >= 20 ? '👍 Healthy savings rate!' : investmentPct >= 10 ? '📈 Room to improve.' : monthlySalary > 0 ? '⚠️ Try to save more.' : 'Set your salary in Profile to track.'}
-          </p>
-
-          <Collapsible open={showAlerts} onOpenChange={setShowAlerts}>
-            <CollapsibleTrigger className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-destructive/10 hover:bg-destructive/15 active:scale-[0.99] transition">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-destructive" />
-                <span className="text-xs font-semibold text-destructive">Smart Alerts {alerts.length > 0 && `(${alerts.length})`}</span>
-              </div>
-              <ChevronDown className={`w-4 h-4 text-destructive transition-transform ${showAlerts ? 'rotate-180' : ''}`} />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-2 space-y-1">
-              {alerts.length === 0 ? (
-                <p className="text-xs text-muted-foreground px-2">No alerts — everything looks healthy! ✅</p>
-              ) : (
-                alerts.map((a, i) => (<p key={i} className="text-xs text-muted-foreground px-2">⚠️ {a}</p>))
-              )}
-            </CollapsibleContent>
-          </Collapsible>
         </CardContent>
       </Card>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {savingsPieData.length > 0 && (
+        {isEnabled('savings') && savingsPieData.length > 0 && (
           <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-teal-50/30 dark:to-teal-950/20 rounded-2xl">
             <CardContent className="p-4">
               <div className="flex items-center gap-2 mb-3"><PiggyBank className="w-4 h-4 text-teal-500" /><span className="text-sm font-semibold text-foreground">Savings & Investments</span></div>
@@ -449,7 +415,7 @@ Alerts: ${alerts.join('; ') || 'None'}.`;
           </Card>
         )}
 
-        {categoryData.length > 0 && (
+        {isEnabled('transactions') && categoryData.length > 0 && (
           <Card className="border-0 shadow-sm bg-gradient-to-br from-card to-muted/20 rounded-2xl">
             <CardContent className="p-4">
               <p className="text-sm font-semibold text-foreground mb-3">Expense by Category</p>
